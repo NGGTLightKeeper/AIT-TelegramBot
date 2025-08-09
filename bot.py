@@ -23,6 +23,9 @@ import re
 
 bot = telebot.TeleBot(BOT_TOKEN)
 
+# default delay between frames in seconds
+DEFAULT_FRAME_DELAY = 2
+
 # store user states for profile interactions
 user_states = {}
 
@@ -91,7 +94,9 @@ class DataBase:
 def load_json_frames(text):
     try:
         data = json.loads(text)
-        if isinstance(data, list) and all(isinstance(f, dict) and 'text' in f and 'type' in f for f in data):
+        if isinstance(data, list) and all(
+            isinstance(f, dict) and 'text' in f and 'type' in f for f in data
+        ):
             return data
     except Exception:
         pass
@@ -204,6 +209,12 @@ def run_single_frame(frame, inline_msg_id, user):
 
     chosen = ChosenInlineResultObj(chosen_data)
     chosen_inline_result(chosen)
+    delay = frame.get('delay', DEFAULT_FRAME_DELAY)
+    try:
+        delay = int(delay)
+    except Exception:
+        delay = DEFAULT_FRAME_DELAY
+    time.sleep(max(delay, 0))
 
 
 
@@ -466,7 +477,19 @@ def message(message):
                 if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
                     bot.send_message(message.chat.id, 'Invalid type. choose again:')
                     return
-                st['frames'].append({'text': st['current_frame'], 'type': message.text})
+                st['current_type'] = message.text
+                st['state'] = 'await_frame_delay'
+                markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
+                markup.add('Default (2s)')
+                for i in range(1, 11):
+                    markup.add(str(i))
+                bot.send_message(message.chat.id, 'Choose delay in seconds (default 2s):', reply_markup=markup)
+                return
+            elif st.get('state') == 'await_frame_delay':
+                delay = DEFAULT_FRAME_DELAY
+                if message.text.isdigit() and 1 <= int(message.text) <= 10:
+                    delay = int(message.text)
+                st['frames'].append({'text': st['current_frame'], 'type': st['current_type'], 'delay': delay})
                 st['state'] = 'await_frame'
                 bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
                 return
@@ -500,7 +523,19 @@ def message(message):
                 if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
                     bot.send_message(message.chat.id, 'Invalid type. choose again:')
                     return
-                st['frames'].append({'text': st['current_frame'], 'type': message.text})
+                st['current_type'] = message.text
+                st['state'] = 'await_new_frame_delay'
+                markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
+                markup.add('Default (2s)')
+                for i in range(1, 11):
+                    markup.add(str(i))
+                bot.send_message(message.chat.id, 'Choose delay in seconds (default 2s):', reply_markup=markup)
+                return
+            elif st.get('state') == 'await_new_frame_delay':
+                delay = DEFAULT_FRAME_DELAY
+                if message.text.isdigit() and 1 <= int(message.text) <= 10:
+                    delay = int(message.text)
+                st['frames'].append({'text': st['current_frame'], 'type': st['current_type'], 'delay': delay})
                 st['state'] = 'await_new_frame'
                 bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
                 return
@@ -664,7 +699,7 @@ def inline_query_handler(inline_query):
         if text.isdigit():
             ids = ['1', '101']
         else:
-            ids = ['3', '103']
+            ids = ['3', '4', '103', '104']
 
         anim_map = {aid: title for aid, title in ANIMATION_TYPES}
         for anim_id in ids:
