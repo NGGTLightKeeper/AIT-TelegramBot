@@ -1,3 +1,23 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required
+from django.conf import settings
 
-# Create your views here.
+from telegram_bot_db.models import (
+    ProfileModel,
+    AnimatedMessageModel,
+    PendingMessagesModel,
+)
+
+
+@login_required(login_url="/admin/login/")
+def dashboard(request):
+    if not request.user.is_staff:
+        return redirect("/admin/login/?next=" + request.path)
+
+    context = {
+        "project_name": getattr(settings, "PROJECT_NAME", "TelegramBot"),
+        "users_count": ProfileModel.objects.count(),
+        "animations_count": AnimatedMessageModel.objects.count(),
+        "pending_count": PendingMessagesModel.objects.count(),
+    }
+    return render(request, "telegram_bot_web/dashboard.html", context)

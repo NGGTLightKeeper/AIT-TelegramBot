@@ -1,9 +1,8 @@
 import time
 import threading
-from django.contrib import admin
-from django.urls import path, include
-from django.conf import settings
-from django.conf.urls.static import static
+from django.urls import path
+
+from . import views
 
 
 # PRINT SERVER DATA
@@ -16,4 +15,5 @@ threading.Thread(target=print_server_data).start()
 
 
 urlpatterns = [
+    path("", views.dashboard, name="dashboard"),
 ]
