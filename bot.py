@@ -83,6 +83,10 @@ class DataBase:
     def count_user_sent(user_id):
         return PendingMessagesModel.objects.filter(user_id=str(user_id)).count()
 
+    @staticmethod
+    def delete_pending(lmid: str):
+        PendingMessagesModel.objects.filter(lmid=lmid).delete()
+
 
 def load_json_frames(text):
     try:
@@ -517,10 +521,12 @@ def callback(call):
 
                 # Get message from database
                 try:
-                    mess_queryset = PendingMessagesModel.objects.filter(lmid=pmid)[0]
-                    chosen_id = mess_queryset.chosen_id
-                    inline_message_id = mess_queryset.inline_message_id
-                    mess = mess_queryset.message
+                    pend = PendingMessagesModel.objects.filter(lmid=pmid).first()
+                    if not pend:
+                        return
+                    chosen_id = pend.chosen_id
+                    inline_message_id = pend.inline_message_id
+                    mess = pend.message
 
                     # Animation
                     # Create a mock chosen object as a dictionary
@@ -548,6 +554,7 @@ def callback(call):
                     
                     chosen = ChosenInlineResult(chosen_data)
                     chosen_inline_result(chosen)
+                    DataBase.delete_pending(pmid)
 
                 except Exception:
                     return
@@ -757,21 +764,17 @@ def chosen_inline_result(chosen):
             bot.edit_message_text(inline_message_id=inline_msg_id, text="Please input text or message ID")
             return
 
-        elif chosen.result_id == '1' or chosen.result_id == '2' or chosen.result_id == '5' or chosen.result_id == '6' or chosen.result_id == '7' or chosen.result_id == '8':
-            # Check if the first character is a digit
-            if text and text[0].isdigit():
-                # Try getting the message from the database by ID
-                AMID = text
-                try:
-                    mess_queryset = MessagesModel.objects.filter(mid=text)[0]
-                    mess = mess_queryset.message
-                # If the message is not found, return an error message
-                except Exception:
-                    mess = "Error"
-            else:
-                # If the first character is not a digit, use the text itself
-                AMID = None
-                mess = "Input correct Message ID"
+        elif chosen.result_id in {'1', '2', '5', '6', '7', '8'}:
+            if not text.isdigit():
+                bot.edit_message_text(inline_message_id=inline_msg_id, text="Input correct Message ID")
+                return
+
+            AMID = text
+            msg_obj = MessagesModel.objects.filter(mid=text).first()
+            if msg_obj is None:
+                bot.edit_message_text(inline_message_id=inline_msg_id, text="Error")
+                return
+            mess = msg_obj.message
 
 
             frames_json = load_json_frames(mess)
