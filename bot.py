@@ -100,7 +100,12 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 6):
     if total == 0:
         text = 'You have no saved messages.'
         markup = telebot.types.InlineKeyboardMarkup()
-        markup.add(telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_anim'))
+        markup.add(
+            telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg')
+        )
+        markup.add(
+            telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_anim')
+        )
         return text, markup
 
     pages = (total + per_page - 1) // per_page
@@ -110,7 +115,12 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 6):
     chunk = messages[start:end]
 
     markup = telebot.types.InlineKeyboardMarkup()
-    markup.add(telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_anim'))
+    markup.add(
+        telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg')
+    )
+    markup.add(
+        telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_anim')
+    )
 
     row = []
     for msg in chunk:
@@ -393,7 +403,14 @@ def command_messages(message):
 @bot.message_handler(commands=['addmessage'])
 def command_addmessage(message):
     user_states[message.chat.id] = {'state': 'await_new_message'}
-    bot.send_message(message.chat.id, 'Send message text or type /frames to add by frames:')
+    bot.send_message(message.chat.id, 'Send message text or type /addframesmessage to add by frames:')
+
+
+# Handler add frames message
+@bot.message_handler(commands=['addframesmessage'])
+def command_addframesmessage(message):
+    user_states[message.chat.id] = {'state': 'await_new_frame', 'frames': []}
+    bot.send_message(message.chat.id, 'Send frame text or /done:')
 
 
 # Handler other messages
@@ -450,7 +467,7 @@ def message(message):
                 bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
                 return
             elif st.get('state') == 'await_new_message':
-                if message.text == '/frames':
+                if message.text == '/addframesmessage':
                     st['frames'] = []
                     st['state'] = 'await_new_frame'
                     bot.send_message(message.chat.id, 'Send frame text or /done:')
@@ -575,6 +592,13 @@ def callback(call):
                 message_id=call.message.message_id,
                 text=text,
                 reply_markup=markup,
+            )
+            return
+        elif call.data == 'start_add_msg':
+            user_states[call.message.chat.id] = {'state': 'await_new_message'}
+            bot.send_message(
+                call.message.chat.id,
+                'Send message text or type /addframesmessage to add by frames:'
             )
             return
         elif call.data == 'start_add_anim':
