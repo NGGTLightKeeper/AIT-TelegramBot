@@ -1,6 +1,21 @@
 from django.db import models
 import datetime
 
+
+class ProfileModel(models.Model):
+    user_id = models.CharField(max_length=255, unique=True, verbose_name='User ID')
+    first_name = models.CharField(max_length=255, blank=True)
+    username = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(default=datetime.datetime.now)
+    data = models.JSONField(default=dict, blank=True)
+
+    def __str__(self):
+        return self.user_id
+
+    class Meta:
+        verbose_name = "Profile"
+        verbose_name_plural = "Profiles"
+
 class MessagesModel(models.Model):
     user = models.CharField(max_length=255, verbose_name='User')
 
@@ -29,3 +44,17 @@ class PendingMessagesModel(models.Model):
     class Meta:
         verbose_name = "Pending Message"
         verbose_name_plural = "Pending Messages"
+
+
+class AnimatedMessageModel(models.Model):
+    profile = models.ForeignKey(ProfileModel, on_delete=models.CASCADE, related_name='animations')
+    name = models.CharField(max_length=255, verbose_name='Animation name')
+    frames = models.JSONField(verbose_name='Frames JSON')
+    timestamp = models.DateTimeField(default=datetime.datetime.now, verbose_name='Time:')
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        verbose_name = "Animated Message"
+        verbose_name_plural = "Animated Messages"

@@ -9,7 +9,12 @@ from pathlib import Path
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'telegram_bot_django.settings')
 django.setup()
 BASE_DIR = Path(__file__).resolve().parent
-from telegram_bot_db.models import MessagesModel, PendingMessagesModel
+from telegram_bot_db.models import (
+    MessagesModel,
+    PendingMessagesModel,
+    ProfileModel,
+    AnimatedMessageModel,
+)
 from settings.settings import *
 from telebot.types import InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardButton, InlineKeyboardMarkup
 from telebot import util
@@ -17,16 +22,73 @@ import re
 
 bot = telebot.TeleBot(BOT_TOKEN)
 
+# store user states for profile interactions
+user_states = {}
+
 # Working with MySQL database
 class DataBase:
     # Save message to the database
     def save_message(message, mid):
         MessagesModel.objects.create(
-                    user = message.chat.id,
-                    mid = mid,
-                    message = message.text,
-                    timestamp = timezone.now(),
-                )
+            user=message.chat.id,
+            mid=mid,
+            message=message.text,
+            timestamp=timezone.now(),
+        )
+
+    # Profiles
+    @staticmethod
+    def get_or_create_profile(user):
+        profile, _ = ProfileModel.objects.get_or_create(
+            user_id=user.id,
+            defaults={
+                "first_name": user.first_name or "",
+                "username": user.username or "",
+            },
+        )
+        return profile
+
+    @staticmethod
+    def save_animated_message(profile, name, frames):
+        AnimatedMessageModel.objects.create(
+            profile=profile,
+            name=name,
+            frames=frames,
+        )
+
+    @staticmethod
+    def list_animations(profile):
+        return AnimatedMessageModel.objects.filter(profile=profile)
+
+    @staticmethod
+    def get_animation(pk):
+        return AnimatedMessageModel.objects.get(pk=pk)
+
+
+def run_single_frame(frame, inline_msg_id, user):
+    chosen_data = {
+        'result_id': str(frame['type']),
+        'from_user': {
+            'id': user.id,
+            'is_bot': user.is_bot,
+            'first_name': user.first_name,
+            'username': user.username,
+            'last_name': user.last_name,
+        },
+        'location': None,
+        'inline_message_id': inline_msg_id,
+        'query': frame['text'],
+    }
+
+    class ChosenInlineResultObj:
+        def __init__(self, data):
+            self.result_id = data['result_id']
+            self.from_user = type('User', (), data['from_user'])
+            self.inline_message_id = data['inline_message_id']
+            self.query = data['query']
+
+    chosen = ChosenInlineResultObj(chosen_data)
+    chosen_inline_result(chosen)
 
 # Animation types
 ANIMATION_TYPES = [
@@ -198,11 +260,70 @@ def command_help(message):
     except Exception as e:
         print(f"ERROR (command_help):\n{e}")
 
+# Handler profile management
+@bot.message_handler(commands=['profile'])
+def command_profile(message):
+    profile = DataBase.get_or_create_profile(message.from_user)
+    markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
+    markup.add('Add animation', 'My animations')
+    user_states[message.chat.id] = {'state': 'profile_menu', 'profile': profile}
+    bot.send_message(message.chat.id, 'Select action:', reply_markup=markup)
+
 
 # Handler other messages
 @bot.message_handler(func=lambda message: True)
 def message(message):
     try:
+        if message.chat.id in user_states:
+            st = user_states[message.chat.id]
+            if st.get('state') == 'profile_menu':
+                if message.text == 'Add animation':
+                    st['state'] = 'await_name'
+                    bot.send_message(message.chat.id, 'Send animation name:')
+                    return
+                elif message.text == 'My animations':
+                    st['state'] = 'idle'
+                    markup = telebot.types.InlineKeyboardMarkup()
+                    for anim in DataBase.list_animations(st['profile']):
+                        markup.add(
+                            telebot.types.InlineKeyboardButton(
+                                text=anim.name,
+                                callback_data=f"useanim_{anim.id}",
+                            ),
+                            telebot.types.InlineKeyboardButton(
+                                text='❌', callback_data=f"delanim_{anim.id}"
+                            ),
+                        )
+                    bot.send_message(message.chat.id, 'Your animations:', reply_markup=markup)
+                    return
+            elif st.get('state') == 'await_name':
+                st['name'] = message.text
+                st['frames'] = []
+                st['state'] = 'await_frame'
+                bot.send_message(message.chat.id, 'Send frame text or /done:')
+                return
+            elif st.get('state') == 'await_frame':
+                if message.text == '/done':
+                    DataBase.save_animated_message(st['profile'], st['name'], st['frames'])
+                    bot.send_message(message.chat.id, 'Saved!', reply_markup=telebot.types.ReplyKeyboardRemove())
+                    user_states.pop(message.chat.id, None)
+                    return
+                st['current_frame'] = message.text
+                st['state'] = 'await_frame_type'
+                markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
+                for anim_id, _ in ANIMATION_TYPES[:8]:
+                    markup.add(anim_id)
+                bot.send_message(message.chat.id, 'Choose animation type:', reply_markup=markup)
+                return
+            elif st.get('state') == 'await_frame_type':
+                if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
+                    bot.send_message(message.chat.id, 'Invalid type. choose again:')
+                    return
+                st['frames'].append({'text': st['current_frame'], 'type': message.text})
+                st['state'] = 'await_frame'
+                bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
+                return
+
         mid = random.randint(1000000000, 9999999999)
         text = "Message ID: " + str(mid) + "\n" + "\n" + "Message:" + "\n" + message.text
         bot.send_message(message.chat.id, text, parse_mode='Markdown', disable_web_page_preview=True)
@@ -261,7 +382,19 @@ def callback(call):
                 except Exception:
                     return
             return
-        
+        elif call.data.startswith('delanim_'):
+            aid = int(call.data.split('_')[1])
+            try:
+                anim = AnimatedMessageModel.objects.get(pk=aid)
+                anim.delete()
+                bot.answer_callback_query(call.id, 'Deleted')
+                bot.edit_message_reply_markup(chat_id=call.message.chat.id,
+                                             message_id=call.message.message_id,
+                                             reply_markup=None)
+            except Exception:
+                pass
+            return
+
         elif call.data == 'btn_back_to_start':
             text = open(str(BASE_DIR) + MESS_GREETING, 'r', encoding='utf-8').read()
 
@@ -293,8 +426,7 @@ def inline_query_handler(inline_query):
     results = []
 
     if text:
-        for anim_id, anim_title in ANIMATION_TYPES:
-            # Add inline query results
+        for anim_id, anim_title in ANIMATION_TYPES[:2]:
             markup = InlineKeyboardMarkup().add(
                 InlineKeyboardButton(text="Start", callback_data="startanimation")
             )
@@ -303,7 +435,21 @@ def inline_query_handler(inline_query):
                     id=anim_id,
                     title=f"{anim_title}",
                     input_message_content=InputTextMessageContent("Please wait..."),
-                    reply_markup=markup
+                    reply_markup=markup,
+                )
+            )
+
+        profile = DataBase.get_or_create_profile(inline_query.from_user)
+        for anim in DataBase.list_animations(profile):
+            markup = InlineKeyboardMarkup().add(
+                InlineKeyboardButton(text="Start", callback_data="startanimation")
+            )
+            results.append(
+                InlineQueryResultArticle(
+                    id=f"cust_{anim.id}",
+                    title=f"{anim.name}",
+                    input_message_content=InputTextMessageContent("Please wait..."),
+                    reply_markup=markup,
                 )
             )
     else:
@@ -327,6 +473,16 @@ def chosen_inline_result(chosen):
     text = chosen.query.strip()
     if not inline_msg_id:
         return
+
+    if str(chosen.result_id).startswith('cust_'):
+        try:
+            aid = int(str(chosen.result_id).split('_')[1])
+            anim = AnimatedMessageModel.objects.get(pk=aid)
+            for frame in anim.frames:
+                run_single_frame(frame, inline_msg_id, chosen.from_user)
+            return
+        except Exception:
+            return
 
 
     # Check type message ( PENDING or ANIMATION )
