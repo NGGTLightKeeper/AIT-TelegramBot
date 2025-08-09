@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
@@ -11,6 +13,7 @@ from telegram_bot_db.models import (
 )
 
 
+# Views for the web dashboard
 @login_required(login_url="/admin/login/")
 def dashboard(request):
     """Render statistics about stored data for staff users."""

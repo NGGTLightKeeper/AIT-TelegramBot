@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 from pathlib import Path
 # Django settings for the web part of the bot
 BASE_DIR = Path(__file__).resolve().parent.parent

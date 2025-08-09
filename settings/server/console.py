@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 from ..settings import *
 from ..conf.const import *
 # Helpers for pretty console output when the server starts

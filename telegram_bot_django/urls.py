@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 from django.contrib import admin
 from django.urls import path, include
 # URL configuration for the Django project

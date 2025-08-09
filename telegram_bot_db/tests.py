@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 """Unit tests for message splitting utilities in bot.py."""
 
 import ast
@@ -8,6 +10,7 @@ import unittest
 
 def _load_bot_functions():
     """Dynamically load split helpers from bot.py without executing it."""
+    
     bot_path = Path(__file__).resolve().parents[1] / "bot.py"
     source = bot_path.read_text(encoding="utf-8")
     tree = ast.parse(source)

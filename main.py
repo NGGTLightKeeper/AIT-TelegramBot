@@ -1,7 +1,8 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 import argparse
 import threading
 import subprocess
-# Helper script to run bot and web server commands
 from pathlib import Path
 from typing import List
 import os

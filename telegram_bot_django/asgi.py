@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 import os
 from django.core.asgi import get_asgi_application
 # ASGI entry point for asynchronous servers

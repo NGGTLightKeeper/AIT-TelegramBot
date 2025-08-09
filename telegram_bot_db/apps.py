@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 from django.apps import AppConfig
 # Django application configuration for the database module
 

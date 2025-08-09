@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 from django.contrib import admin
 # Register database models with the Django admin site
 from .models import (

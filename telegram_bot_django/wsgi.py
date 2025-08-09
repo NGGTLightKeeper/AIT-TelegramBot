@@ -1,3 +1,5 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 import os
 from django.core.wsgi import get_wsgi_application
 # WSGI entry point for deployment

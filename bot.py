@@ -1,16 +1,13 @@
+# Copyright NGGT.LightKeeper. All Rights Reserved.
+
 import time
 import telebot
-# Main Telegram bot implementation
 import os
 import random
 import json
 import mysql.connector
 import django
 from django.utils import timezone
-from pathlib import Path
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'telegram_bot_django.settings')
-django.setup()
-BASE_DIR = Path(__file__).resolve().parent
 from telegram_bot_db.models import (
     MessagesModel,
     PendingMessagesModel,
@@ -18,9 +15,22 @@ from telegram_bot_db.models import (
     AnimatedMessageModel,
 )
 from settings.settings import *
-from telebot.types import InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardButton, InlineKeyboardMarkup
+from telebot.types import (
+    InlineQueryResultArticle,
+    InputTextMessageContent,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+)
 from telebot import util
 import re
+
+# Initialize Django settings
+from pathlib import Path
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'telegram_bot_django.settings')
+django.setup()
+BASE_DIR = Path(__file__).resolve().parent
+
+
 
 bot = telebot.TeleBot(BOT_TOKEN)
 
@@ -29,210 +39,6 @@ DEFAULT_FRAME_DELAY = 2
 
 # store user states for profile interactions
 user_states = {}
-
-# Working with MySQL database
-class DataBase:
-    """Helper methods for database access."""
-    # Save message to the database
-    def save_message(message, mid, text=None):
-        if hasattr(message, "chat"):
-            user_id = message.chat.id
-        else:
-            user_id = message
-        if text is None:
-            text = getattr(message, "text", "")
-        MessagesModel.objects.create(
-            user=str(user_id),
-            mid=mid,
-            message=text,
-            timestamp=timezone.now(),
-        )
-
-    # Profiles
-    @staticmethod
-    def get_or_create_profile(user):
-        """Return existing profile or create a new one."""
-        profile, _ = ProfileModel.objects.get_or_create(
-            user_id=user.id,
-            defaults={
-                "first_name": user.first_name or "",
-                "username": user.username or "",
-            },
-        )
-        return profile
-
-    @staticmethod
-    def save_animated_message(profile, name, frames):
-        """Store a new animated message for the user."""
-        AnimatedMessageModel.objects.create(
-            profile=profile,
-            name=name,
-            frames=frames,
-        )
-
-    @staticmethod
-    def list_animations(profile):
-        """Return all animations belonging to a profile."""
-        return AnimatedMessageModel.objects.filter(profile=profile)
-
-    @staticmethod
-    def get_animation(pk):
-        """Fetch a single animation by primary key."""
-        return AnimatedMessageModel.objects.get(pk=pk)
-
-    @staticmethod
-    def list_user_messages(user_id):
-        """List saved messages for a user ordered by time."""
-        return MessagesModel.objects.filter(user=str(user_id)).order_by('-timestamp')
-
-    @staticmethod
-    def count_user_messages(user_id):
-        """Count how many messages a user saved."""
-        return MessagesModel.objects.filter(user=str(user_id)).count()
-
-    @staticmethod
-    def count_user_sent(user_id):
-        """Count how many pending messages a user sent."""
-        return PendingMessagesModel.objects.filter(user_id=str(user_id)).count()
-
-    @staticmethod
-    def delete_pending(lmid: str):
-        """Remove a pending message entry."""
-        PendingMessagesModel.objects.filter(lmid=lmid).delete()
-
-
-def load_json_frames(text):
-    """Try to parse message text as frames JSON."""
-    try:
-        data = json.loads(text)
-        if isinstance(data, list) and all(
-            isinstance(f, dict) and 'text' in f and 'type' in f for f in data
-        ):
-            return data
-    except Exception:
-        pass
-    return None
-
-
-def build_messages_page(user_id, page: int = 1, per_page: int = 10):
-    """Create a paginated list of saved messages."""
-    messages = list(DataBase.list_user_messages(user_id))
-    total = len(messages)
-    if total == 0:
-        text = 'You have no saved messages.'
-        markup = telebot.types.InlineKeyboardMarkup()
-        markup.add(
-            telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
-            telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
-        )
-        return text, markup
-
-    pages = (total + per_page - 1) // per_page
-    page = max(1, min(page, pages))
-    start = (page - 1) * per_page
-    end = start + per_page
-    chunk = messages[start:end]
-
-    markup = telebot.types.InlineKeyboardMarkup()
-    markup.add(
-        telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
-        telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
-    )
-
-    row = []
-    for msg in chunk:
-        btn = telebot.types.InlineKeyboardButton(
-            text=str(msg.mid),
-            callback_data=f'viewmsg_{msg.id}_{page}_0'
-        )
-        row.append(btn)
-        if len(row) == 2:
-            markup.row(*row)
-            row = []
-    if row:
-        markup.row(*row)
-
-    nav = []
-    if page > 1:
-        nav.append(telebot.types.InlineKeyboardButton('⬅️', callback_data=f'msgs_page_{page-1}'))
-    nav.append(telebot.types.InlineKeyboardButton(f'{page}/{pages}', callback_data='noop'))
-    if page < pages:
-        nav.append(telebot.types.InlineKeyboardButton('➡️', callback_data=f'msgs_page_{page+1}'))
-    markup.row(*nav)
-
-    text = f'Saved messages {page}/{pages}'
-    return text, markup
-
-
-def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
-    """Prepare text and markup to display a single saved message."""
-    try:
-        msg = MessagesModel.objects.get(pk=msg_id)
-    except MessagesModel.DoesNotExist:
-        return 'Message not found', telebot.types.InlineKeyboardMarkup()
-
-    frames_json = load_json_frames(msg.message)
-    if frames_json is not None:
-        frames = frames_json
-        frame_text = frames[frame_idx % len(frames)]['text']
-    else:
-        frames = split_frame_message_into_array(msg.message)
-        frame_text = frames[frame_idx % len(frames)]
-    text = f'Message ID: {msg.mid}\n\n{frame_text}'
-
-    markup = telebot.types.InlineKeyboardMarkup()
-    if len(frames) > 1:
-        nav = []
-        if frame_idx > 0:
-            nav.append(telebot.types.InlineKeyboardButton('⬅️', callback_data=f'viewmsg_{msg_id}_{page}_{frame_idx-1}'))
-        nav.append(telebot.types.InlineKeyboardButton(f'{frame_idx+1}/{len(frames)}', callback_data='noop'))
-        if frame_idx < len(frames) - 1:
-            nav.append(telebot.types.InlineKeyboardButton('➡️', callback_data=f'viewmsg_{msg_id}_{page}_{frame_idx+1}'))
-        markup.row(*nav)
-
-    markup.row(
-        telebot.types.InlineKeyboardButton('Back', callback_data=f'msgs_page_{page}'),
-        telebot.types.InlineKeyboardButton('Delete', callback_data=f'delmsg_{msg_id}_{page}')
-    )
-
-    return text, markup
-
-
-def run_single_frame(frame, inline_msg_id, user):
-    """Show one frame of an animation with optional delay."""
-    chosen_data = {
-        'result_id': str(frame['type']),
-        'from_user': {
-            'id': user.id,
-            'is_bot': user.is_bot,
-            'first_name': user.first_name,
-            'username': user.username,
-            'last_name': user.last_name,
-        },
-        'location': None,
-        'inline_message_id': inline_msg_id,
-        'query': frame['text'],
-        'from_frame': True,
-    }
-
-    class ChosenInlineResultObj:
-        def __init__(self, data):
-            self.result_id = data['result_id']
-            self.from_user = type('User', (), data['from_user'])
-            self.inline_message_id = data['inline_message_id']
-            self.query = data['query']
-            self.from_frame = data.get('from_frame', False)
-
-    chosen = ChosenInlineResultObj(chosen_data)
-    chosen_inline_result(chosen)
-    delay = frame.get('delay', DEFAULT_FRAME_DELAY)
-    try:
-        delay = int(delay)
-    except Exception:
-        delay = DEFAULT_FRAME_DELAY
-    time.sleep(max(delay, 0))
-
-
 
 # Animation types
 ANIMATION_TYPES = [
@@ -257,9 +63,251 @@ ANIMATION_TYPES = [
 
 
 
+# Working with MySQL database
+class DataBase:
+    """Helper methods for database access."""
+
+    # Save message to the database
+    def save_message(message, mid, text=None):
+        if hasattr(message, "chat"):
+            user_id = message.chat.id
+        else:
+            user_id = message
+        if text is None:
+            text = getattr(message, "text", "")
+        MessagesModel.objects.create(
+            user=str(user_id),
+            mid=mid,
+            message=text,
+            timestamp=timezone.now(),
+        )
+
+    # Profiles
+    @staticmethod
+    def get_or_create_profile(user):
+        """Return existing profile or create a new one."""
+
+        profile, _ = ProfileModel.objects.get_or_create(
+            user_id=user.id,
+            defaults={
+                "first_name": user.first_name or "",
+                "username": user.username or "",
+            },
+        )
+        return profile
+
+    # Save animated message
+    @staticmethod
+    def save_animated_message(profile, name, frames):
+        """Store a new animated message for the user."""
+
+        AnimatedMessageModel.objects.create(
+            profile=profile,
+            name=name,
+            frames=frames,
+        )
+
+    # List and get animations
+    @staticmethod
+    def list_animations(profile):
+        """Return all animations belonging to a profile."""
+
+        return AnimatedMessageModel.objects.filter(profile=profile)
+
+    # Get a single animation by primary key
+    @staticmethod
+    def get_animation(pk):
+        """Fetch a single animation by primary key."""
+
+        return AnimatedMessageModel.objects.get(pk=pk)
+
+    # List and count user messages
+    @staticmethod
+    def list_user_messages(user_id):
+        """List saved messages for a user ordered by time."""
+
+        return MessagesModel.objects.filter(user=str(user_id)).order_by('-timestamp')
+
+    # Count user messages and pending messages
+    @staticmethod
+    def count_user_messages(user_id):
+        """Count how many messages a user saved."""
+        
+        return MessagesModel.objects.filter(user=str(user_id)).count()
+
+    # Count user pending messages
+    @staticmethod
+    def count_user_sent(user_id):
+        """Count how many pending messages a user sent."""
+
+        return PendingMessagesModel.objects.filter(user_id=str(user_id)).count()
+
+    # Delete a pending message by lmid
+    @staticmethod
+    def delete_pending(lmid: str):
+        """Remove a pending message entry."""
+
+        PendingMessagesModel.objects.filter(lmid=lmid).delete()
+
+
+# Load JSON frames from text
+def load_json_frames(text):
+    """Try to parse message text as frames JSON."""
+
+    try:
+        data = json.loads(text)
+        if isinstance(data, list) and all(
+            isinstance(f, dict) and 'text' in f and 'type' in f for f in data
+        ):
+            return data
+    except Exception:
+        pass
+    return None
+
+
+# Build paginated messages list
+def build_messages_page(user_id, page: int = 1, per_page: int = 10):
+    """Create a paginated list of saved messages."""
+
+    messages = list(DataBase.list_user_messages(user_id))
+    total = len(messages)
+
+    # If no messages, return empty text and buttons
+    if total == 0:
+        text = 'You have no saved messages.'
+        markup = telebot.types.InlineKeyboardMarkup()
+        markup.add(
+            telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
+            telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
+        )
+        return text, markup
+
+    # Calculate pagination
+    pages = (total + per_page - 1) // per_page
+    page = max(1, min(page, pages))
+    start = (page - 1) * per_page
+    end = start + per_page
+    chunk = messages[start:end]
+
+    # Prepare text and buttons
+    markup = telebot.types.InlineKeyboardMarkup()
+    markup.add(
+        telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
+        telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
+    )
+
+    # Add buttons for each message in the chunk
+    row = []
+    for msg in chunk:
+        btn = telebot.types.InlineKeyboardButton(
+            text=str(msg.mid),
+            callback_data=f'viewmsg_{msg.id}_{page}_0'
+        )
+        row.append(btn)
+        if len(row) == 2:
+            markup.row(*row)
+            row = []
+    if row:
+        markup.row(*row)
+
+    # Add navigation buttons
+    nav = []
+    if page > 1:
+        nav.append(telebot.types.InlineKeyboardButton('⬅️', callback_data=f'msgs_page_{page-1}'))
+    nav.append(telebot.types.InlineKeyboardButton(f'{page}/{pages}', callback_data='noop'))
+    if page < pages:
+        nav.append(telebot.types.InlineKeyboardButton('➡️', callback_data=f'msgs_page_{page+1}'))
+    markup.row(*nav)
+
+    # Return text and markup
+    text = f'Saved messages {page}/{pages}'
+    return text, markup
+
+
+# Build single message view with frames
+def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
+    """Prepare text and markup to display a single saved message."""
+
+    # Fetch the message by ID
+    try:
+        msg = MessagesModel.objects.get(pk=msg_id)
+    except MessagesModel.DoesNotExist:
+        return 'Message not found', telebot.types.InlineKeyboardMarkup()
+
+    # Load frames from message text
+    frames_json = load_json_frames(msg.message)
+    if frames_json is not None:
+        frames = frames_json
+        frame_text = frames[frame_idx % len(frames)]['text']
+    else:
+        frames = split_frame_message_into_array(msg.message)
+        frame_text = frames[frame_idx % len(frames)]
+    text = f'Message ID: {msg.mid}\n\n{frame_text}'
+
+    # Prepare inline keyboard markup
+    markup = telebot.types.InlineKeyboardMarkup()
+    if len(frames) > 1:
+        nav = []
+        if frame_idx > 0:
+            nav.append(telebot.types.InlineKeyboardButton('⬅️', callback_data=f'viewmsg_{msg_id}_{page}_{frame_idx-1}'))
+        nav.append(telebot.types.InlineKeyboardButton(f'{frame_idx+1}/{len(frames)}', callback_data='noop'))
+        if frame_idx < len(frames) - 1:
+            nav.append(telebot.types.InlineKeyboardButton('➡️', callback_data=f'viewmsg_{msg_id}_{page}_{frame_idx+1}'))
+        markup.row(*nav)
+
+    # Add buttons for actions
+    markup.row(
+        telebot.types.InlineKeyboardButton('Back', callback_data=f'msgs_page_{page}'),
+        telebot.types.InlineKeyboardButton('Delete', callback_data=f'delmsg_{msg_id}_{page}')
+    )
+
+    return text, markup
+
+
+# Run a single frame of an animation with optional delay
+def run_single_frame(frame, inline_msg_id, user):
+    """Show one frame of an animation with optional delay."""
+
+    # Check if frame is a dictionary with required keys
+    chosen_data = {
+        'result_id': str(frame['type']),
+        'from_user': {
+            'id': user.id,
+            'is_bot': user.is_bot,
+            'first_name': user.first_name,
+            'username': user.username,
+            'last_name': user.last_name,
+        },
+        'location': None,
+        'inline_message_id': inline_msg_id,
+        'query': frame['text'],
+        'from_frame': True,
+    }
+
+    # Create a mock chosen object as a dictionary
+    class ChosenInlineResultObj:
+        def __init__(self, data):
+            self.result_id = data['result_id']
+            self.from_user = type('User', (), data['from_user'])
+            self.inline_message_id = data['inline_message_id']
+            self.query = data['query']
+            self.from_frame = data.get('from_frame', False)
+
+    # Convert to object-like structure for compatibility
+    chosen = ChosenInlineResultObj(chosen_data)
+    chosen_inline_result(chosen)
+    delay = frame.get('delay', DEFAULT_FRAME_DELAY)
+    try:
+        delay = int(delay)
+    except Exception:
+        delay = DEFAULT_FRAME_DELAY
+    time.sleep(max(delay, 0))
+
+
 # Escape Markdown v2 characters
 def escape_md_v2(text: str) -> str:
     return re.sub(r'([\_\*\[\]\(\)\~\`\>\#\+\-\=\|\{\}\.\!])', r'\\\1', text)
+
 
 # Function to split the message into an array of texts based on the specified rules
 def split_frame_message_into_array(mess):
@@ -314,6 +362,7 @@ def split_frame_message_into_array(mess):
     except Exception:
         # If any error occurs, return original message
         return [mess]
+
 
 # Function to split the message into an array of texts based on the specified rules
 def split_cf_message_into_array(mess):
@@ -375,6 +424,7 @@ def split_cf_message_into_array(mess):
 @bot.message_handler(commands=['start'])
 def command_start(message):
     """Send greeting text and save the message."""
+
     try:
         text = open(str(BASE_DIR) + MESS_GREETING, 'r', encoding='utf-8').read()
 
@@ -390,10 +440,12 @@ def command_start(message):
     except Exception as e:
         print(f"ERROR (command_start):\n{e}")
 
+
 # Handler help message
 @bot.message_handler(commands=['help'])
 def command_help(message):
     """Display help information."""
+
     try:
         text = open(str(BASE_DIR) + MESS_HELP, 'r', encoding='utf-8').read()
 
@@ -408,10 +460,12 @@ def command_help(message):
     except Exception as e:
         print(f"ERROR (command_help):\n{e}")
 
+
 # Handler profile management
 @bot.message_handler(commands=['profile'])
 def command_profile(message):
     """Show profile statistics and menu."""
+
     profile = DataBase.get_or_create_profile(message.from_user)
     added = DataBase.count_user_messages(message.from_user.id)
     sent = DataBase.count_user_sent(message.from_user.id)
@@ -430,6 +484,7 @@ def command_profile(message):
 @bot.message_handler(commands=['messages'])
 def command_messages(message):
     """List user's saved messages."""
+
     text, markup = build_messages_page(message.from_user.id, 1)
     bot.send_message(message.chat.id, text, reply_markup=markup)
 
@@ -438,6 +493,7 @@ def command_messages(message):
 @bot.message_handler(commands=['addmessage'])
 def command_addmessage(message):
     """Start the flow for saving a simple message."""
+
     user_states[message.chat.id] = {'state': 'await_new_message'}
     bot.send_message(message.chat.id, 'Send message text or type /addframesmessage to add by frames:')
 
@@ -446,6 +502,7 @@ def command_addmessage(message):
 @bot.message_handler(commands=['addframesmessage'])
 def command_addframesmessage(message):
     """Start the flow for saving an animated message."""
+
     user_states[message.chat.id] = {'state': 'await_new_frame', 'frames': []}
     bot.send_message(message.chat.id, 'Send frame text or /done:')
 
@@ -454,9 +511,13 @@ def command_addframesmessage(message):
 @bot.message_handler(func=lambda message: True)
 def message(message):
     """Handle all other messages depending on interaction state."""
+
     try:
+        # Check if user is in an interactive state
         if message.chat.id in user_states:
             st = user_states[message.chat.id]
+
+            # Profile menu
             if st.get('state') == 'profile_menu':
                 if message.text == 'Add animation':
                     st['state'] = 'await_name'
@@ -477,12 +538,14 @@ def message(message):
                         )
                     bot.send_message(message.chat.id, 'Your animations:', reply_markup=markup)
                     return
+            # Add animated message
             elif st.get('state') == 'await_name':
                 st['name'] = message.text
                 st['frames'] = []
                 st['state'] = 'await_frame'
                 bot.send_message(message.chat.id, 'Send frame text or /done:')
                 return
+            # Add frames to animated message
             elif st.get('state') == 'await_frame':
                 if message.text == '/done':
                     DataBase.save_animated_message(st['profile'], st['name'], st['frames'])
@@ -496,6 +559,7 @@ def message(message):
                     markup.add(anim_id)
                 bot.send_message(message.chat.id, 'Choose animation type:', reply_markup=markup)
                 return
+            # Add frames to pending message
             elif st.get('state') == 'await_frame_type':
                 if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
                     bot.send_message(message.chat.id, 'Invalid type. choose again:')
@@ -508,6 +572,7 @@ def message(message):
                     markup.add(str(i))
                 bot.send_message(message.chat.id, 'Choose delay in seconds (default 2s):', reply_markup=markup)
                 return
+            # Add frame delay
             elif st.get('state') == 'await_frame_delay':
                 delay = DEFAULT_FRAME_DELAY
                 if message.text.isdigit() and 1 <= int(message.text) <= 10:
@@ -516,6 +581,7 @@ def message(message):
                 st['state'] = 'await_frame'
                 bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
                 return
+            # Add new message or frames message
             elif st.get('state') == 'await_new_message':
                 if message.text == '/addframesmessage':
                     st['frames'] = []
@@ -528,6 +594,7 @@ def message(message):
                 bot.send_message(message.chat.id, f'Message ID: {mid}\nSaved!')
                 user_states.pop(message.chat.id, None)
                 return
+            # Add new frames message
             elif st.get('state') == 'await_new_frame':
                 if message.text == '/done':
                     mid = random.randint(1000000000, 9999999999)
@@ -542,6 +609,7 @@ def message(message):
                     markup.add(anim_id)
                 bot.send_message(message.chat.id, 'Choose animation type:', reply_markup=markup)
                 return
+            # Add new frames type
             elif st.get('state') == 'await_new_frame_type':
                 if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
                     bot.send_message(message.chat.id, 'Invalid type. choose again:')
@@ -554,6 +622,7 @@ def message(message):
                     markup.add(str(i))
                 bot.send_message(message.chat.id, 'Choose delay in seconds (default 2s):', reply_markup=markup)
                 return
+            # Add new frame delay
             elif st.get('state') == 'await_new_frame_delay':
                 delay = DEFAULT_FRAME_DELAY
                 if message.text.isdigit() and 1 <= int(message.text) <= 10:
@@ -572,10 +641,13 @@ def message(message):
 @bot.callback_query_handler(func=lambda call: True)
 def callback(call):
     """Process inline keyboard callbacks."""
+
     try:
+        # Check if user is in an interactive state
         markup = telebot.types.InlineKeyboardMarkup()
         is_done = False
         
+        # Handle different callback data
         if 'startanimation' in call.data:
             # Get PMID
             parts = call.data.split('_')
@@ -622,6 +694,7 @@ def callback(call):
                 except Exception:
                     return
             return
+        # Handle messages page navigation
         elif call.data.startswith('msgs_page_'):
             page = int(call.data.split('_')[2])
             text, markup = build_messages_page(call.from_user.id, page)
@@ -632,6 +705,7 @@ def callback(call):
                 reply_markup=markup,
             )
             return
+        # Handle viewing a single message
         elif call.data.startswith('viewmsg_'):
             parts = call.data.split('_')
             msg_id = int(parts[1])
@@ -645,6 +719,7 @@ def callback(call):
                 reply_markup=markup,
             )
             return
+        # Handle deleting a message
         elif call.data.startswith('delmsg_'):
             parts = call.data.split('_')
             msg_id = int(parts[1])
@@ -661,6 +736,7 @@ def callback(call):
                 reply_markup=markup,
             )
             return
+        # Handle using an animation
         elif call.data == 'start_add_msg':
             user_states[call.message.chat.id] = {'state': 'await_new_message'}
             bot.send_message(
@@ -668,15 +744,18 @@ def callback(call):
                 'Send message text or type /addframesmessage to add by frames:'
             )
             return
+        # Handle starting to add frames
         elif call.data == 'start_add_frames':
             user_states[call.message.chat.id] = {'state': 'await_new_frame', 'frames': []}
             bot.send_message(call.message.chat.id, 'Send frame text or /done:')
             return
+        # Handle using an existing animation
         elif call.data == 'start_add_anim':
             profile = DataBase.get_or_create_profile(call.from_user)
             user_states[call.message.chat.id] = {'state': 'await_name', 'profile': profile}
             bot.send_message(call.message.chat.id, 'Send animation name:')
             return
+        # Handle using an existing animation
         elif call.data.startswith('delanim_'):
             aid = int(call.data.split('_')[1])
             try:
@@ -690,6 +769,7 @@ def callback(call):
                 pass
             return
 
+        # Handle using an existing animation
         elif call.data == 'btn_back_to_start':
             text = open(str(BASE_DIR) + MESS_GREETING, 'r', encoding='utf-8').read()
 
@@ -698,6 +778,7 @@ def callback(call):
             markup.add(btn_help, btn_support)
 
             is_done = True
+        # Handle help button
         elif call.data == 'btn_help':
             text = open(str(BASE_DIR) + MESS_HELP, 'r', encoding='utf-8').read()
 
@@ -706,26 +787,31 @@ def callback(call):
             markup.add(btn_start_back, btn_support)
 
             is_done = True
-
         if is_done:
             bot.edit_message_text(chat_id=call.message.chat.id, message_id=call.message.message_id, text=text, reply_markup=markup, parse_mode='Markdown', disable_web_page_preview=True)
 
     except Exception as e:
         print(f"ERROR (callback):\n{e}")
 
+
 # Inline query handler
 @bot.inline_handler(lambda query: True)
 def inline_query_handler(inline_query):
     """Handle inline queries from users."""
+
+    # Check if the query is empty
     text = inline_query.query.strip()
     results = []
 
+    # If the query is empty, show options for animations
     if text:
+        # Check if the text is a digit (Message ID) or not
         if text.isdigit():
             ids = ['1', '101']
         else:
             ids = ['3', '4', '103', '104']
 
+        # Add animation types to results
         anim_map = {aid: title for aid, title in ANIMATION_TYPES}
         for anim_id in ids:
             anim_title = anim_map.get(anim_id, anim_id)
@@ -741,6 +827,7 @@ def inline_query_handler(inline_query):
                 )
             )
 
+        # Add custom animations from the database
         profile = DataBase.get_or_create_profile(inline_query.from_user)
         for anim in DataBase.list_animations(profile):
             markup = InlineKeyboardMarkup().add(
@@ -754,6 +841,7 @@ def inline_query_handler(inline_query):
                     reply_markup=markup,
                 )
             )
+    # If the query is empty, show an empty result
     else:
         results.append(
             InlineQueryResultArticle(
@@ -777,6 +865,7 @@ def chosen_inline_result(chosen):
     if not inline_msg_id:
         return
 
+    # If the chosen result ID starts with 'cust_', it is a custom animation
     if str(chosen.result_id).startswith('cust_'):
         try:
             aid = int(str(chosen.result_id).split('_')[1])
@@ -829,6 +918,7 @@ def chosen_inline_result(chosen):
             bot.edit_message_text(inline_message_id=inline_msg_id, text="Please input text or message ID")
             return
 
+        # If the user selected a custom animation
         elif chosen.result_id in {'1', '2', '5', '6', '7', '8'}:
             if not text.isdigit() and not getattr(chosen, 'from_frame', False):
                 bot.edit_message_text(inline_message_id=inline_msg_id, text="Input correct Message ID")
@@ -859,6 +949,7 @@ def chosen_inline_result(chosen):
             elif chosen.result_id == '7' or chosen.result_id == '8':
                 message_chunks = split_cf_message_into_array(mess)
 
+        # If the user selected a simple message
         elif chosen.result_id == '3' or chosen.result_id == '4':
             AMID = None
             frames_json = load_json_frames(text)
@@ -1045,11 +1136,11 @@ def chosen_inline_result(chosen):
                     time.sleep(0.3)
                 except Exception:
                     pass
+        # For message with custom frames
         elif chosen.result_id == '7' or chosen.result_id == '8':
             for fid, frame in enumerate(message_chunks):
                 bot.edit_message_text(inline_message_id=inline_msg_id, text=frame, parse_mode='Markdown', disable_web_page_preview=True)
                 time.sleep(0.2)
-
 
             # For hidden messages after animation
             if chosen.result_id == '8':
