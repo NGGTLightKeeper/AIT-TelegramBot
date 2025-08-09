@@ -2,6 +2,7 @@ import time
 import telebot
 import os
 import random
+import json
 import mysql.connector
 import django
 from django.utils import timezone
@@ -28,11 +29,17 @@ user_states = {}
 # Working with MySQL database
 class DataBase:
     # Save message to the database
-    def save_message(message, mid):
+    def save_message(message, mid, text=None):
+        if hasattr(message, "chat"):
+            user_id = message.chat.id
+        else:
+            user_id = message
+        if text is None:
+            text = getattr(message, "text", "")
         MessagesModel.objects.create(
-            user=message.chat.id,
+            user=str(user_id),
             mid=mid,
-            message=message.text,
+            message=text,
             timestamp=timezone.now(),
         )
 
@@ -75,6 +82,16 @@ class DataBase:
     @staticmethod
     def count_user_sent(user_id):
         return PendingMessagesModel.objects.filter(user_id=str(user_id)).count()
+
+
+def load_json_frames(text):
+    try:
+        data = json.loads(text)
+        if isinstance(data, list) and all(isinstance(f, dict) and 'text' in f and 'type' in f for f in data):
+            return data
+    except Exception:
+        pass
+    return None
 
 
 def build_messages_page(user_id, page: int = 1, per_page: int = 6):
@@ -126,9 +143,14 @@ def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
     except MessagesModel.DoesNotExist:
         return 'Message not found', telebot.types.InlineKeyboardMarkup()
 
-    frames = split_frame_message_into_array(msg.message)
-    frame_idx = frame_idx % len(frames)
-    text = f'Message ID: {msg.mid}\n\n{frames[frame_idx]}'
+    frames_json = load_json_frames(msg.message)
+    if frames_json is not None:
+        frames = frames_json
+        frame_text = frames[frame_idx % len(frames)]['text']
+    else:
+        frames = split_frame_message_into_array(msg.message)
+        frame_text = frames[frame_idx % len(frames)]
+    text = f'Message ID: {msg.mid}\n\n{frame_text}'
 
     markup = telebot.types.InlineKeyboardMarkup()
     if len(frames) > 1:
@@ -367,6 +389,13 @@ def command_messages(message):
     bot.send_message(message.chat.id, text, reply_markup=markup)
 
 
+# Handler add message
+@bot.message_handler(commands=['addmessage'])
+def command_addmessage(message):
+    user_states[message.chat.id] = {'state': 'await_new_message'}
+    bot.send_message(message.chat.id, 'Send message text or type /frames to add by frames:')
+
+
 # Handler other messages
 @bot.message_handler(func=lambda message: True)
 def message(message):
@@ -420,11 +449,41 @@ def message(message):
                 st['state'] = 'await_frame'
                 bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
                 return
+            elif st.get('state') == 'await_new_message':
+                if message.text == '/frames':
+                    st['frames'] = []
+                    st['state'] = 'await_new_frame'
+                    bot.send_message(message.chat.id, 'Send frame text or /done:')
+                    return
+                mid = random.randint(1000000000, 9999999999)
+                DataBase.save_message(message, mid, message.text)
+                bot.send_message(message.chat.id, f'Message ID: {mid}\n\nMessage:\n{message.text}')
+                user_states.pop(message.chat.id, None)
+                return
+            elif st.get('state') == 'await_new_frame':
+                if message.text == '/done':
+                    mid = random.randint(1000000000, 9999999999)
+                    DataBase.save_message(message.chat.id, mid, json.dumps(st["frames"], ensure_ascii=False))
+                    bot.send_message(message.chat.id, f'Message ID: {mid}\nSaved!')
+                    user_states.pop(message.chat.id, None)
+                    return
+                st['current_frame'] = message.text
+                st['state'] = 'await_new_frame_type'
+                markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
+                for anim_id, _ in ANIMATION_TYPES[:8]:
+                    markup.add(anim_id)
+                bot.send_message(message.chat.id, 'Choose animation type:', reply_markup=markup)
+                return
+            elif st.get('state') == 'await_new_frame_type':
+                if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
+                    bot.send_message(message.chat.id, 'Invalid type. choose again:')
+                    return
+                st['frames'].append({'text': st['current_frame'], 'type': message.text})
+                st['state'] = 'await_new_frame'
+                bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
+                return
 
-        mid = random.randint(1000000000, 9999999999)
-        text = "Message ID: " + str(mid) + "\n" + "\n" + "Message:" + "\n" + message.text
-        bot.send_message(message.chat.id, text, parse_mode='Markdown', disable_web_page_preview=True)
-        DataBase.save_message(message, mid)
+        # Ignore messages outside of interactive states
     except Exception as e:
         print(f"ERROR (message):\n{e}")
 
@@ -684,18 +743,26 @@ def chosen_inline_result(chosen):
                 mess = "Input correct Message ID"
 
 
+            frames_json = load_json_frames(mess)
+            if frames_json is not None:
+                for frame in frames_json:
+                    run_single_frame(frame, inline_msg_id, chosen.from_user)
+                return
+
             # Check structure Message with Frames
             if chosen.result_id == '5' or chosen.result_id == '6':
-                # Check if the message starts with "[" and ends with "]"
                 message_chunks = split_frame_message_into_array(mess)
 
             elif chosen.result_id == '7' or chosen.result_id == '8':
-                # Check if the message starts with "[" and ends with "]"
                 message_chunks = split_cf_message_into_array(mess)
 
         elif chosen.result_id == '3' or chosen.result_id == '4':
-            # Set AMID to None for text messages
             AMID = None
+            frames_json = load_json_frames(text)
+            if frames_json is not None:
+                for frame in frames_json:
+                    run_single_frame(frame, inline_msg_id, chosen.from_user)
+                return
             mess = text
 
 
