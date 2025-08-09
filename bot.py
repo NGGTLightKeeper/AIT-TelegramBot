@@ -847,13 +847,12 @@ def chosen_inline_result(chosen):
 
         # Print Animation data
         if PRINT_MESSAGE_DATA:
-            print("\n")
+            print(timezone.now())
             print("User ID: " + str(chosen.from_user.id))
             print("User: " + str(chosen.from_user.username) + ", " + str(chosen.from_user.first_name) + " " + str(chosen.from_user.last_name))
             print("Inline message ID: " + str(inline_msg_id))
             print("Animation Message ID: " + str(AMID))
             print("\nMessage:\n" + str(mess))
-            print("\n")
 
 
         # Check message
