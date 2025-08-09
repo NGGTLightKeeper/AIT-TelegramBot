@@ -473,8 +473,9 @@ def message(message):
                     bot.send_message(message.chat.id, 'Send frame text or /done:')
                     return
                 mid = random.randint(1000000000, 9999999999)
-                DataBase.save_message(message, mid, message.text)
-                bot.send_message(message.chat.id, f'Message ID: {mid}\n\nMessage:\n{message.text}')
+                frames = [{"text": message.text, "type": "3"}]
+                DataBase.save_message(message, mid, json.dumps(frames, ensure_ascii=False))
+                bot.send_message(message.chat.id, f'Message ID: {mid}\nSaved!')
                 user_states.pop(message.chat.id, None)
                 return
             elif st.get('state') == 'await_new_frame':
@@ -654,7 +655,14 @@ def inline_query_handler(inline_query):
     results = []
 
     if text:
-        for anim_id, anim_title in ANIMATION_TYPES[:2]:
+        if text.isdigit():
+            ids = ['1', '101']
+        else:
+            ids = ['3', '103']
+
+        anim_map = {aid: title for aid, title in ANIMATION_TYPES}
+        for anim_id in ids:
+            anim_title = anim_map.get(anim_id, anim_id)
             markup = InlineKeyboardMarkup().add(
                 InlineKeyboardButton(text="Start", callback_data="startanimation")
             )
