@@ -8,6 +8,12 @@ import json
 import mysql.connector
 import django
 from django.utils import timezone
+# Initialize Django settings
+from pathlib import Path
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'telegram_bot_django.settings')
+django.setup()
+BASE_DIR = Path(__file__).resolve().parent
+
 from telegram_bot_db.models import (
     MessagesModel,
     PendingMessagesModel,
@@ -23,12 +29,6 @@ from telebot.types import (
 )
 from telebot import util
 import re
-
-# Initialize Django settings
-from pathlib import Path
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'telegram_bot_django.settings')
-django.setup()
-BASE_DIR = Path(__file__).resolve().parent
 
 
 
