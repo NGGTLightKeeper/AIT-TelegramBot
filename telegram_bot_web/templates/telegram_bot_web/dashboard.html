@@ -1,6 +1,13 @@
 {% extends 'telegram_bot_web/base.html' %}
 
 {% block content %}
+<br><br>
+<div class="info-grid">
+    <div class="info-card">
+        <a href="/admin/">Admin Home</a>
+    </div>
+</div>
+<br>
 <div class="info-grid">
     <div class="info-card">
         <a href="{% url 'admin:telegram_bot_db_profilemodel_changelist' %}">
@@ -8,17 +15,14 @@
         </a>
     </div>
     <div class="info-card">
-        <a href="{% url 'admin:telegram_bot_db_animatedmessagemodel_changelist' %}">
-            Animations: {{ animations_count }}
+        <a href="{% url 'admin:telegram_bot_db_messagesmodel_changelist' %}">
+            Animations: {{ messages_count }}
         </a>
     </div>
     <div class="info-card">
         <a href="{% url 'admin:telegram_bot_db_pendingmessagesmodel_changelist' %}">
             Pending: {{ pending_count }}
         </a>
-    </div>
-    <div class="info-card">
-        <a href="/admin/">Admin Home</a>
     </div>
 </div>
 {% endblock %}

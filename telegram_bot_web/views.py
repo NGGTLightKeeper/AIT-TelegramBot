@@ -4,6 +4,7 @@ from django.conf import settings
 
 from telegram_bot_db.models import (
     ProfileModel,
+    MessagesModel,
     AnimatedMessageModel,
     PendingMessagesModel,
 )
@@ -17,7 +18,7 @@ def dashboard(request):
     context = {
         "project_name": getattr(settings, "PROJECT_NAME", "TelegramBot"),
         "users_count": ProfileModel.objects.count(),
-        "animations_count": AnimatedMessageModel.objects.count(),
+        "messages_count": MessagesModel.objects.count(),
         "pending_count": PendingMessagesModel.objects.count(),
     }
     return render(request, "telegram_bot_web/dashboard.html", context)
