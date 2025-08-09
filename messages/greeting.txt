@@ -1,1 +1,5 @@
-Greeting message
+Welcome to AIT Bot!
+
+This bot stores your messages and plays them back with fun text animations. You can create simple messages or build frame-by-frame animations right in Telegram.
+
+Use /help at any time to see all available commands.

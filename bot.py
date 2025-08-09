@@ -174,7 +174,7 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 10):
 
     # If no messages, return empty text and buttons
     if total == 0:
-        text = 'You have no saved messages.'
+        text = "You don't have any saved messages yet. Use the buttons below to add one."
         markup = telebot.types.InlineKeyboardMarkup()
         markup.add(
             telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
@@ -220,7 +220,7 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 10):
     markup.row(*nav)
 
     # Return text and markup
-    text = f'Saved messages {page}/{pages}'
+    text = f'Your saved messages {page}/{pages}'
     return text, markup
 
 
@@ -470,7 +470,7 @@ def command_profile(message):
     added = DataBase.count_user_messages(message.from_user.id)
     sent = DataBase.count_user_sent(message.from_user.id)
     text = (
-        f"Profile\nUsername: {message.from_user.username or '-'}\n"
+        f"Your profile\nUsername: {message.from_user.username or '-'}\n"
         f"First name: {message.from_user.first_name or '-'}\n"
         f"Last name: {message.from_user.last_name or '-'}\n"
         f"Added messages: {added}\nSent messages: {sent}"
@@ -495,7 +495,7 @@ def command_addmessage(message):
     """Start the flow for saving a simple message."""
 
     user_states[message.chat.id] = {'state': 'await_new_message'}
-    bot.send_message(message.chat.id, 'Send message text or type /addframesmessage to add by frames:')
+    bot.send_message(message.chat.id, 'Please send the text you want to save. To create a multi-frame message, type /addframesmessage.')
 
 
 # Handler add frames message
@@ -504,7 +504,7 @@ def command_addframesmessage(message):
     """Start the flow for saving an animated message."""
 
     user_states[message.chat.id] = {'state': 'await_new_frame', 'frames': []}
-    bot.send_message(message.chat.id, 'Send frame text or /done:')
+    bot.send_message(message.chat.id, 'Send the text for the next frame or type /done when you are finished.')
 
 
 # Handler other messages
@@ -521,7 +521,7 @@ def message(message):
             if st.get('state') == 'profile_menu':
                 if message.text == 'Add animation':
                     st['state'] = 'await_name'
-                    bot.send_message(message.chat.id, 'Send animation name:')
+                    bot.send_message(message.chat.id, 'Please enter a name for your animation:')
                     return
                 elif message.text == 'My animations':
                     st['state'] = 'idle'
@@ -543,13 +543,13 @@ def message(message):
                 st['name'] = message.text
                 st['frames'] = []
                 st['state'] = 'await_frame'
-                bot.send_message(message.chat.id, 'Send frame text or /done:')
+                bot.send_message(message.chat.id, 'Send the text for this frame or type /done when finished:')
                 return
             # Add frames to animated message
             elif st.get('state') == 'await_frame':
                 if message.text == '/done':
                     DataBase.save_animated_message(st['profile'], st['name'], st['frames'])
-                    bot.send_message(message.chat.id, 'Saved!', reply_markup=telebot.types.ReplyKeyboardRemove())
+                    bot.send_message(message.chat.id, 'Animation saved!', reply_markup=telebot.types.ReplyKeyboardRemove())
                     user_states.pop(message.chat.id, None)
                     return
                 st['current_frame'] = message.text
@@ -557,12 +557,12 @@ def message(message):
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
                 for anim_id, _ in ANIMATION_TYPES[:8]:
                     markup.add(anim_id)
-                bot.send_message(message.chat.id, 'Choose animation type:', reply_markup=markup)
+                bot.send_message(message.chat.id, 'Select the animation type for this frame:', reply_markup=markup)
                 return
             # Add frames to pending message
             elif st.get('state') == 'await_frame_type':
                 if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
-                    bot.send_message(message.chat.id, 'Invalid type. choose again:')
+                    bot.send_message(message.chat.id, "I didn't recognize that type. Please choose one from the keyboard:")
                     return
                 st['current_type'] = message.text
                 st['state'] = 'await_frame_delay'
@@ -570,7 +570,7 @@ def message(message):
                 markup.add('Default (2s)')
                 for i in range(1, 11):
                     markup.add(str(i))
-                bot.send_message(message.chat.id, 'Choose delay in seconds (default 2s):', reply_markup=markup)
+                bot.send_message(message.chat.id, 'Choose how many seconds to wait before the next frame (default 2s):', reply_markup=markup)
                 return
             # Add frame delay
             elif st.get('state') == 'await_frame_delay':
@@ -579,19 +579,19 @@ def message(message):
                     delay = int(message.text)
                 st['frames'].append({'text': st['current_frame'], 'type': st['current_type'], 'delay': delay})
                 st['state'] = 'await_frame'
-                bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
+                bot.send_message(message.chat.id, 'Frame saved! Send the next frame or type /done when finished:')
                 return
             # Add new message or frames message
             elif st.get('state') == 'await_new_message':
                 if message.text == '/addframesmessage':
                     st['frames'] = []
                     st['state'] = 'await_new_frame'
-                    bot.send_message(message.chat.id, 'Send frame text or /done:')
+                    bot.send_message(message.chat.id, 'Send the text for the next frame or type /done when you are finished:')
                     return
                 mid = random.randint(1000000000, 9999999999)
                 frames = [{"text": message.text, "type": "3"}]
                 DataBase.save_message(message, mid, json.dumps(frames, ensure_ascii=False))
-                bot.send_message(message.chat.id, f'Message ID: {mid}\nSaved!')
+                bot.send_message(message.chat.id, f'Message ID: {mid}\nYour message has been saved!')
                 user_states.pop(message.chat.id, None)
                 return
             # Add new frames message
@@ -599,7 +599,7 @@ def message(message):
                 if message.text == '/done':
                     mid = random.randint(1000000000, 9999999999)
                     DataBase.save_message(message.chat.id, mid, json.dumps(st["frames"], ensure_ascii=False))
-                    bot.send_message(message.chat.id, f'Message ID: {mid}\nSaved!')
+                    bot.send_message(message.chat.id, f'Message ID: {mid}\nYour message has been saved!')
                     user_states.pop(message.chat.id, None)
                     return
                 st['current_frame'] = message.text
@@ -607,12 +607,12 @@ def message(message):
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
                 for anim_id, _ in ANIMATION_TYPES[:8]:
                     markup.add(anim_id)
-                bot.send_message(message.chat.id, 'Choose animation type:', reply_markup=markup)
+                bot.send_message(message.chat.id, 'Select the animation type for this frame:', reply_markup=markup)
                 return
             # Add new frames type
             elif st.get('state') == 'await_new_frame_type':
                 if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
-                    bot.send_message(message.chat.id, 'Invalid type. choose again:')
+                    bot.send_message(message.chat.id, "I didn't recognize that type. Please choose one from the keyboard:")
                     return
                 st['current_type'] = message.text
                 st['state'] = 'await_new_frame_delay'
@@ -620,7 +620,7 @@ def message(message):
                 markup.add('Default (2s)')
                 for i in range(1, 11):
                     markup.add(str(i))
-                bot.send_message(message.chat.id, 'Choose delay in seconds (default 2s):', reply_markup=markup)
+                bot.send_message(message.chat.id, 'Choose how many seconds to wait before the next frame (default 2s):', reply_markup=markup)
                 return
             # Add new frame delay
             elif st.get('state') == 'await_new_frame_delay':
@@ -629,7 +629,7 @@ def message(message):
                     delay = int(message.text)
                 st['frames'].append({'text': st['current_frame'], 'type': st['current_type'], 'delay': delay})
                 st['state'] = 'await_new_frame'
-                bot.send_message(message.chat.id, 'Frame added. Send next frame or /done:')
+                bot.send_message(message.chat.id, 'Frame saved! Send the next frame or type /done when finished:')
                 return
 
         # Ignore messages outside of interactive states
@@ -741,19 +741,19 @@ def callback(call):
             user_states[call.message.chat.id] = {'state': 'await_new_message'}
             bot.send_message(
                 call.message.chat.id,
-                'Send message text or type /addframesmessage to add by frames:'
+                'Please send the text you want to save. To create a multi-frame message, type /addframesmessage.'
             )
             return
         # Handle starting to add frames
         elif call.data == 'start_add_frames':
             user_states[call.message.chat.id] = {'state': 'await_new_frame', 'frames': []}
-            bot.send_message(call.message.chat.id, 'Send frame text or /done:')
+            bot.send_message(call.message.chat.id, 'Send the text for the next frame or type /done when you are finished:')
             return
         # Handle using an existing animation
         elif call.data == 'start_add_anim':
             profile = DataBase.get_or_create_profile(call.from_user)
             user_states[call.message.chat.id] = {'state': 'await_name', 'profile': profile}
-            bot.send_message(call.message.chat.id, 'Send animation name:')
+            bot.send_message(call.message.chat.id, 'Please enter a name for your animation:')
             return
         # Handle using an existing animation
         elif call.data.startswith('delanim_'):
@@ -846,8 +846,8 @@ def inline_query_handler(inline_query):
         results.append(
             InlineQueryResultArticle(
                 id='empty',
-                title="Input text",
-                input_message_content=InputTextMessageContent("Input Text or MessageID to send animation"),
+                title="Enter text",
+                input_message_content=InputTextMessageContent("Type some text or a message ID to send an animation"),
             )
         )
 
@@ -898,7 +898,7 @@ def chosen_inline_result(chosen):
         
         # Message Button
         markup = telebot.types.InlineKeyboardMarkup()
-        inline_text = "Click on the button"
+        inline_text = "Tap the button below to start"
         inline_btn = telebot.types.InlineKeyboardButton(text="Start", callback_data=callback_data)
         markup.add(inline_btn)
 
@@ -915,13 +915,13 @@ def chosen_inline_result(chosen):
         # Check user selected result
         if chosen.result_id == 'empty':
             # If the user selected the empty result, return
-            bot.edit_message_text(inline_message_id=inline_msg_id, text="Please input text or message ID")
+            bot.edit_message_text(inline_message_id=inline_msg_id, text="Please enter text or a message ID")
             return
 
         # If the user selected a custom animation
         elif chosen.result_id in {'1', '2', '5', '6', '7', '8'}:
             if not text.isdigit() and not getattr(chosen, 'from_frame', False):
-                bot.edit_message_text(inline_message_id=inline_msg_id, text="Input correct Message ID")
+                bot.edit_message_text(inline_message_id=inline_msg_id, text="Please provide a valid message ID")
                 return
 
             if getattr(chosen, 'from_frame', False):
