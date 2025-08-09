@@ -3,6 +3,7 @@ import threading
 import subprocess
 from pathlib import Path
 from typing import List
+import os
 
 BASE_DIR = Path(__file__).resolve().parent
 LOG_DIR = BASE_DIR / "logs"
@@ -37,6 +38,26 @@ def makemigrations():
 def migrate():
     run_subprocess(["python", str(BASE_DIR / "manage.py"), "migrate"])
 
+def setup_django():
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'telegram_bot_django.settings')
+    import django
+    django.setup()
+
+def export_db(path: str):
+    """Export the entire database to a JSON file."""
+    setup_django()
+    from django.core.management import call_command
+    with open(path, 'w', encoding='utf-8') as f:
+        call_command('dumpdata', '--indent', '2', stdout=f)
+    log_print(f'Database exported to {path}')
+
+def import_db(path: str):
+    """Import the entire database from a JSON file."""
+    setup_django()
+    from django.core.management import call_command
+    call_command('loaddata', path)
+    log_print(f'Database imported from {path}')
+
 mess_help = '''
 Available commands:
     runserver
@@ -44,6 +65,8 @@ Available commands:
     runwebserver
     makemigrations
     migrate
+    db import <file>
+    db export <file>
     clearlogs
     help
 '''
@@ -55,10 +78,28 @@ Command error:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', type=str)
+    parser.add_argument('command', nargs='+')
     command = parser.parse_args().command
 
-    if command == 'runserver':
+    cmds = command
+    cmd = cmds[0]
+
+    if cmd == 'db':
+        if len(cmds) < 3:
+            log_print("Usage: python main.py db <import|export> <path>")
+            return
+        action = cmds[1]
+        path = cmds[2]
+        log_print(f"Running command: {' '.join(cmds)}")
+        if action == 'export':
+            export_db(path)
+        elif action == 'import':
+            import_db(path)
+        else:
+            log_print(mess_error.format(command=' '.join(cmds)))
+        return
+
+    if cmd == 'runserver':
         thread1 = threading.Thread(target=runbotserver)
         thread2 = threading.Thread(target=runwebserver)
 
@@ -67,31 +108,31 @@ def main():
         thread1.join()
         thread2.join()
 
-    if command == 'runbotserver':
+    if cmd == 'runbotserver':
         thread1 = threading.Thread(target=runbotserver)
 
         thread1.start()
         thread1.join()
 
-    if command == 'runwebserver':
+    if cmd == 'runwebserver':
         thread1 = threading.Thread(target=runwebserver)
 
         thread1.start()
         thread1.join()
 
-    elif command == 'makemigrations':
-        log_print(f"Running command: {command}")
+    elif cmd == 'makemigrations':
+        log_print(f"Running command: {cmd}")
         makemigrations()
 
-    elif command == 'migrate':
-        log_print(f"Running command: {command}")
+    elif cmd == 'migrate':
+        log_print(f"Running command: {cmd}")
         migrate()
 
-    elif command == 'clearlogs':
+    elif cmd == 'clearlogs':
         LOG_FILE.unlink(missing_ok=True)
         log_print('Logs cleared')
 
-    elif command == 'help':
+    elif cmd == 'help':
         log_print(mess_help)
     else:
         log_print(mess_error)
