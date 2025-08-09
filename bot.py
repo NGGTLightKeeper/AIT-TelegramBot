@@ -64,6 +64,89 @@ class DataBase:
     def get_animation(pk):
         return AnimatedMessageModel.objects.get(pk=pk)
 
+    @staticmethod
+    def list_user_messages(user_id):
+        return MessagesModel.objects.filter(user=str(user_id)).order_by('-timestamp')
+
+    @staticmethod
+    def count_user_messages(user_id):
+        return MessagesModel.objects.filter(user=str(user_id)).count()
+
+    @staticmethod
+    def count_user_sent(user_id):
+        return PendingMessagesModel.objects.filter(user_id=str(user_id)).count()
+
+
+def build_messages_page(user_id, page: int = 1, per_page: int = 6):
+    messages = list(DataBase.list_user_messages(user_id))
+    total = len(messages)
+    if total == 0:
+        text = 'You have no saved messages.'
+        markup = telebot.types.InlineKeyboardMarkup()
+        markup.add(telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_anim'))
+        return text, markup
+
+    pages = (total + per_page - 1) // per_page
+    page = max(1, min(page, pages))
+    start = (page - 1) * per_page
+    end = start + per_page
+    chunk = messages[start:end]
+
+    markup = telebot.types.InlineKeyboardMarkup()
+    markup.add(telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_anim'))
+
+    row = []
+    for msg in chunk:
+        btn = telebot.types.InlineKeyboardButton(
+            text=str(msg.mid),
+            callback_data=f'viewmsg_{msg.id}_{page}_0'
+        )
+        row.append(btn)
+        if len(row) == 2:
+            markup.row(*row)
+            row = []
+    if row:
+        markup.row(*row)
+
+    nav = []
+    if page > 1:
+        nav.append(telebot.types.InlineKeyboardButton('⬅️', callback_data=f'msgs_page_{page-1}'))
+    nav.append(telebot.types.InlineKeyboardButton(f'{page}/{pages}', callback_data='noop'))
+    if page < pages:
+        nav.append(telebot.types.InlineKeyboardButton('➡️', callback_data=f'msgs_page_{page+1}'))
+    markup.row(*nav)
+
+    text = f'Saved messages {page}/{pages}'
+    return text, markup
+
+
+def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
+    try:
+        msg = MessagesModel.objects.get(pk=msg_id)
+    except MessagesModel.DoesNotExist:
+        return 'Message not found', telebot.types.InlineKeyboardMarkup()
+
+    frames = split_frame_message_into_array(msg.message)
+    frame_idx = frame_idx % len(frames)
+    text = f'Message ID: {msg.mid}\n\n{frames[frame_idx]}'
+
+    markup = telebot.types.InlineKeyboardMarkup()
+    if len(frames) > 1:
+        nav = []
+        if frame_idx > 0:
+            nav.append(telebot.types.InlineKeyboardButton('⬅️', callback_data=f'viewmsg_{msg_id}_{page}_{frame_idx-1}'))
+        nav.append(telebot.types.InlineKeyboardButton(f'{frame_idx+1}/{len(frames)}', callback_data='noop'))
+        if frame_idx < len(frames) - 1:
+            nav.append(telebot.types.InlineKeyboardButton('➡️', callback_data=f'viewmsg_{msg_id}_{page}_{frame_idx+1}'))
+        markup.row(*nav)
+
+    markup.row(
+        telebot.types.InlineKeyboardButton('Back', callback_data=f'msgs_page_{page}'),
+        telebot.types.InlineKeyboardButton('Delete', callback_data=f'delmsg_{msg_id}_{page}')
+    )
+
+    return text, markup
+
 
 def run_single_frame(frame, inline_msg_id, user):
     chosen_data = {
@@ -264,10 +347,24 @@ def command_help(message):
 @bot.message_handler(commands=['profile'])
 def command_profile(message):
     profile = DataBase.get_or_create_profile(message.from_user)
-    markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
-    markup.add('Add animation', 'My animations')
-    user_states[message.chat.id] = {'state': 'profile_menu', 'profile': profile}
-    bot.send_message(message.chat.id, 'Select action:', reply_markup=markup)
+    added = DataBase.count_user_messages(message.from_user.id)
+    sent = DataBase.count_user_sent(message.from_user.id)
+    text = (
+        f"Profile\nUsername: {message.from_user.username or '-'}\n"
+        f"First name: {message.from_user.first_name or '-'}\n"
+        f"Last name: {message.from_user.last_name or '-'}\n"
+        f"Added messages: {added}\nSent messages: {sent}"
+    )
+    markup = telebot.types.InlineKeyboardMarkup()
+    markup.add(telebot.types.InlineKeyboardButton(text='Saved messages', callback_data='msgs_page_1'))
+    bot.send_message(message.chat.id, text, reply_markup=markup)
+
+
+# Handler messages list
+@bot.message_handler(commands=['messages'])
+def command_messages(message):
+    text, markup = build_messages_page(message.from_user.id, 1)
+    bot.send_message(message.chat.id, text, reply_markup=markup)
 
 
 # Handler other messages
@@ -382,6 +479,50 @@ def callback(call):
                 except Exception:
                     return
             return
+        elif call.data.startswith('msgs_page_'):
+            page = int(call.data.split('_')[2])
+            text, markup = build_messages_page(call.from_user.id, page)
+            bot.edit_message_text(
+                chat_id=call.message.chat.id,
+                message_id=call.message.message_id,
+                text=text,
+                reply_markup=markup,
+            )
+            return
+        elif call.data.startswith('viewmsg_'):
+            parts = call.data.split('_')
+            msg_id = int(parts[1])
+            page = int(parts[2])
+            frame = int(parts[3])
+            text, markup = build_single_message(msg_id, page, frame)
+            bot.edit_message_text(
+                chat_id=call.message.chat.id,
+                message_id=call.message.message_id,
+                text=text,
+                reply_markup=markup,
+            )
+            return
+        elif call.data.startswith('delmsg_'):
+            parts = call.data.split('_')
+            msg_id = int(parts[1])
+            page = int(parts[2])
+            try:
+                MessagesModel.objects.get(pk=msg_id).delete()
+            except Exception:
+                pass
+            text, markup = build_messages_page(call.from_user.id, page)
+            bot.edit_message_text(
+                chat_id=call.message.chat.id,
+                message_id=call.message.message_id,
+                text=text,
+                reply_markup=markup,
+            )
+            return
+        elif call.data == 'start_add_anim':
+            profile = DataBase.get_or_create_profile(call.from_user)
+            user_states[call.message.chat.id] = {'state': 'await_name', 'profile': profile}
+            bot.send_message(call.message.chat.id, 'Send animation name:')
+            return
         elif call.data.startswith('delanim_'):
             aid = int(call.data.split('_')[1])
             try:
@@ -495,12 +636,13 @@ def chosen_inline_result(chosen):
         
         # Save message in database
         PendingMessagesModel.objects.create(
-                    lmid = pmid,
-                    chosen_id = chosen_result_id,
-                    inline_message_id = inline_msg_id,
-                    message = text,
-                    timestamp = timezone.now(),
-                )
+            lmid=pmid,
+            user_id=str(chosen.from_user.id),
+            chosen_id=chosen_result_id,
+            inline_message_id=inline_msg_id,
+            message=text,
+            timestamp=timezone.now(),
+        )
         
         
         # Message Button

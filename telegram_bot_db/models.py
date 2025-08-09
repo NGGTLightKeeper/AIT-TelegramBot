@@ -32,6 +32,7 @@ class MessagesModel(models.Model):
 
 class PendingMessagesModel(models.Model):
     lmid = models.CharField(max_length=255, db_index=True, verbose_name='Pending Message ID', null=True, blank=True)
+    user_id = models.CharField(max_length=255, verbose_name='User ID', default='')
     chosen_id = models.CharField(max_length=255, verbose_name='Chosen ID')
     inline_message_id = models.CharField(max_length=255, verbose_name='Inline Message ID')
     message = models.CharField(max_length=255, verbose_name='Message')
