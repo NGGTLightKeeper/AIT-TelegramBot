@@ -1,21 +1,41 @@
 import argparse
 import threading
 import subprocess
-
 from pathlib import Path
+from typing import List
+
 BASE_DIR = Path(__file__).resolve().parent
+LOG_DIR = BASE_DIR / "logs"
+LOG_FILE = LOG_DIR / "logs.txt"
+
+LOG_DIR.mkdir(exist_ok=True)
+
+def log_print(*args, **kwargs):
+    """Print message to console and append it to the log file."""
+    print(*args, **kwargs)
+    message = " ".join(str(a) for a in args)
+    with LOG_FILE.open("a", encoding="utf-8") as f:
+        f.write(message + ("" if message.endswith("\n") else "\n"))
+
+def run_subprocess(command: List[str]):
+    """Run subprocess and log its output line by line."""
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in process.stdout:
+        log_print(line.rstrip())
+    process.wait()
+
 
 def runbotserver():
-    subprocess.call(["python", str(BASE_DIR) + "/bot.py"])
+    run_subprocess(["python", str(BASE_DIR / "bot.py")])
 
 def runwebserver():
-    subprocess.call(["python", str(BASE_DIR) + "/manage.py", "runserver"])
+    run_subprocess(["python", str(BASE_DIR / "manage.py"), "runserver"])
 
 def makemigrations():
-    subprocess.call(["python", str(BASE_DIR) + "/manage.py", "makemigrations"])
+    run_subprocess(["python", str(BASE_DIR / "manage.py"), "makemigrations"])
 
 def migrate():
-    subprocess.call(["python", str(BASE_DIR) + "/manage.py", "migrate"])
+    run_subprocess(["python", str(BASE_DIR / "manage.py"), "migrate"])
 
 mess_help = '''
 Available commands:
@@ -24,6 +44,7 @@ Available commands:
     runwebserver
     makemigrations
     migrate
+    clearlogs
     help
 '''
 mess_error = '''
@@ -59,17 +80,21 @@ def main():
         thread1.join()
 
     elif command == 'makemigrations':
-        print(f"Running command: {command}")
+        log_print(f"Running command: {command}")
         makemigrations()
 
     elif command == 'migrate':
-        print(f"Running command: {command}")
+        log_print(f"Running command: {command}")
         migrate()
 
+    elif command == 'clearlogs':
+        LOG_FILE.unlink(missing_ok=True)
+        log_print('Logs cleared')
+
     elif command == 'help':
-        print(mess_help)
+        log_print(mess_help)
     else:
-        print(mess_error)
+        log_print(mess_error)
 
 if __name__ == '__main__':
     main()
