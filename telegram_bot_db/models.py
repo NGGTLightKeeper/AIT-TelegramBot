@@ -1,8 +1,10 @@
 from django.db import models
 import datetime
+# Django models used by the bot
 
 
 class ProfileModel(models.Model):
+    """User profile information."""
     user_id = models.CharField(max_length=255, unique=True, verbose_name='User ID')
     first_name = models.CharField(max_length=255, blank=True)
     username = models.CharField(max_length=255, blank=True)
@@ -17,6 +19,7 @@ class ProfileModel(models.Model):
         verbose_name_plural = "Profiles"
 
 class MessagesModel(models.Model):
+    """Messages saved by users."""
     user = models.CharField(max_length=255, verbose_name='User')
 
     mid = models.CharField(max_length=255, db_index=True, verbose_name='Message ID', null=True, blank=True)
@@ -31,6 +34,7 @@ class MessagesModel(models.Model):
         verbose_name_plural = "Messages"
 
 class PendingMessagesModel(models.Model):
+    """Messages waiting to be animated."""
     lmid = models.CharField(max_length=255, db_index=True, verbose_name='Pending Message ID', null=True, blank=True)
     user_id = models.CharField(max_length=255, verbose_name='User ID', default='')
     chosen_id = models.CharField(max_length=255, verbose_name='Chosen ID')
@@ -48,6 +52,7 @@ class PendingMessagesModel(models.Model):
 
 
 class AnimatedMessageModel(models.Model):
+    """Predefined animation stored per user."""
     profile = models.ForeignKey(ProfileModel, on_delete=models.CASCADE, related_name='animations')
     name = models.CharField(max_length=255, verbose_name='Animation name')
     frames = models.JSONField(verbose_name='Frames JSON')

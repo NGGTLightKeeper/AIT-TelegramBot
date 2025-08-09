@@ -1,4 +1,5 @@
 from django.db import migrations, models
+# Adds a user_id field to pending messages
 
 class Migration(migrations.Migration):
     dependencies = [

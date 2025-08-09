@@ -1,3 +1,2 @@
 from django.db import models
-
-# Create your models here.
+# No custom models are defined for the dashboard

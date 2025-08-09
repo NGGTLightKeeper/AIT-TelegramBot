@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
+# Views for the web dashboard
 
 from telegram_bot_db.models import (
     ProfileModel,
@@ -12,6 +13,7 @@ from telegram_bot_db.models import (
 
 @login_required(login_url="/admin/login/")
 def dashboard(request):
+    """Render statistics about stored data for staff users."""
     if not request.user.is_staff:
         return redirect("/admin/login/?next=" + request.path)
 

@@ -1,5 +1,6 @@
 import time
 import telebot
+# Main Telegram bot implementation
 import os
 import random
 import json
@@ -31,6 +32,7 @@ user_states = {}
 
 # Working with MySQL database
 class DataBase:
+    """Helper methods for database access."""
     # Save message to the database
     def save_message(message, mid, text=None):
         if hasattr(message, "chat"):
@@ -49,6 +51,7 @@ class DataBase:
     # Profiles
     @staticmethod
     def get_or_create_profile(user):
+        """Return existing profile or create a new one."""
         profile, _ = ProfileModel.objects.get_or_create(
             user_id=user.id,
             defaults={
@@ -60,6 +63,7 @@ class DataBase:
 
     @staticmethod
     def save_animated_message(profile, name, frames):
+        """Store a new animated message for the user."""
         AnimatedMessageModel.objects.create(
             profile=profile,
             name=name,
@@ -68,30 +72,37 @@ class DataBase:
 
     @staticmethod
     def list_animations(profile):
+        """Return all animations belonging to a profile."""
         return AnimatedMessageModel.objects.filter(profile=profile)
 
     @staticmethod
     def get_animation(pk):
+        """Fetch a single animation by primary key."""
         return AnimatedMessageModel.objects.get(pk=pk)
 
     @staticmethod
     def list_user_messages(user_id):
+        """List saved messages for a user ordered by time."""
         return MessagesModel.objects.filter(user=str(user_id)).order_by('-timestamp')
 
     @staticmethod
     def count_user_messages(user_id):
+        """Count how many messages a user saved."""
         return MessagesModel.objects.filter(user=str(user_id)).count()
 
     @staticmethod
     def count_user_sent(user_id):
+        """Count how many pending messages a user sent."""
         return PendingMessagesModel.objects.filter(user_id=str(user_id)).count()
 
     @staticmethod
     def delete_pending(lmid: str):
+        """Remove a pending message entry."""
         PendingMessagesModel.objects.filter(lmid=lmid).delete()
 
 
 def load_json_frames(text):
+    """Try to parse message text as frames JSON."""
     try:
         data = json.loads(text)
         if isinstance(data, list) and all(
@@ -104,6 +115,7 @@ def load_json_frames(text):
 
 
 def build_messages_page(user_id, page: int = 1, per_page: int = 10):
+    """Create a paginated list of saved messages."""
     messages = list(DataBase.list_user_messages(user_id))
     total = len(messages)
     if total == 0:
@@ -153,6 +165,7 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 10):
 
 
 def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
+    """Prepare text and markup to display a single saved message."""
     try:
         msg = MessagesModel.objects.get(pk=msg_id)
     except MessagesModel.DoesNotExist:
@@ -186,6 +199,7 @@ def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
 
 
 def run_single_frame(frame, inline_msg_id, user):
+    """Show one frame of an animation with optional delay."""
     chosen_data = {
         'result_id': str(frame['type']),
         'from_user': {
@@ -360,6 +374,7 @@ def split_cf_message_into_array(mess):
 # Handler start message
 @bot.message_handler(commands=['start'])
 def command_start(message):
+    """Send greeting text and save the message."""
     try:
         text = open(str(BASE_DIR) + MESS_GREETING, 'r', encoding='utf-8').read()
 
@@ -378,6 +393,7 @@ def command_start(message):
 # Handler help message
 @bot.message_handler(commands=['help'])
 def command_help(message):
+    """Display help information."""
     try:
         text = open(str(BASE_DIR) + MESS_HELP, 'r', encoding='utf-8').read()
 
@@ -395,6 +411,7 @@ def command_help(message):
 # Handler profile management
 @bot.message_handler(commands=['profile'])
 def command_profile(message):
+    """Show profile statistics and menu."""
     profile = DataBase.get_or_create_profile(message.from_user)
     added = DataBase.count_user_messages(message.from_user.id)
     sent = DataBase.count_user_sent(message.from_user.id)
@@ -412,6 +429,7 @@ def command_profile(message):
 # Handler messages list
 @bot.message_handler(commands=['messages'])
 def command_messages(message):
+    """List user's saved messages."""
     text, markup = build_messages_page(message.from_user.id, 1)
     bot.send_message(message.chat.id, text, reply_markup=markup)
 
@@ -419,6 +437,7 @@ def command_messages(message):
 # Handler add message
 @bot.message_handler(commands=['addmessage'])
 def command_addmessage(message):
+    """Start the flow for saving a simple message."""
     user_states[message.chat.id] = {'state': 'await_new_message'}
     bot.send_message(message.chat.id, 'Send message text or type /addframesmessage to add by frames:')
 
@@ -426,6 +445,7 @@ def command_addmessage(message):
 # Handler add frames message
 @bot.message_handler(commands=['addframesmessage'])
 def command_addframesmessage(message):
+    """Start the flow for saving an animated message."""
     user_states[message.chat.id] = {'state': 'await_new_frame', 'frames': []}
     bot.send_message(message.chat.id, 'Send frame text or /done:')
 
@@ -433,6 +453,7 @@ def command_addframesmessage(message):
 # Handler other messages
 @bot.message_handler(func=lambda message: True)
 def message(message):
+    """Handle all other messages depending on interaction state."""
     try:
         if message.chat.id in user_states:
             st = user_states[message.chat.id]
@@ -550,6 +571,7 @@ def message(message):
 # Callback query handler
 @bot.callback_query_handler(func=lambda call: True)
 def callback(call):
+    """Process inline keyboard callbacks."""
     try:
         markup = telebot.types.InlineKeyboardMarkup()
         is_done = False
@@ -694,6 +716,7 @@ def callback(call):
 # Inline query handler
 @bot.inline_handler(lambda query: True)
 def inline_query_handler(inline_query):
+    """Handle inline queries from users."""
     text = inline_query.query.strip()
     results = []
 
@@ -746,6 +769,7 @@ def inline_query_handler(inline_query):
 # Animation handler
 @bot.chosen_inline_handler(func=lambda chosen: True)
 def chosen_inline_result(chosen):
+    """Execute the selected inline animation."""
 
     # Check inline message ID
     inline_msg_id = getattr(chosen, 'inline_message_id', None)
@@ -1046,4 +1070,5 @@ def chosen_inline_result(chosen):
 
 
 
+# Start polling Telegram for updates
 bot.infinity_polling()

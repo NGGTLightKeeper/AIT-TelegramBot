@@ -1,5 +1,6 @@
 import os
 import sys
+# Entry point for Django's command-line utility
 
 def main():
     """Run administrative tasks."""

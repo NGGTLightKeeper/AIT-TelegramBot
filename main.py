@@ -1,12 +1,13 @@
 import argparse
 import threading
 import subprocess
+# Helper script to run bot and web server commands
 from pathlib import Path
 from typing import List
 import os
 
 BASE_DIR = Path(__file__).resolve().parent
-LOG_DIR = BASE_DIR / "logs"
+LOG_DIR = BASE_DIR / "logs"  # Directory where logs are stored
 LOG_FILE = LOG_DIR / "logs.txt"
 
 LOG_DIR.mkdir(exist_ok=True)
@@ -27,18 +28,23 @@ def run_subprocess(command: List[str]):
 
 
 def runbotserver():
+    # Launch the Telegram bot in a subprocess
     run_subprocess(["python", str(BASE_DIR / "bot.py")])
 
 def runwebserver():
+    # Start the Django development server
     run_subprocess(["python", str(BASE_DIR / "manage.py"), "runserver"])
 
 def makemigrations():
+    # Create new database migrations
     run_subprocess(["python", str(BASE_DIR / "manage.py"), "makemigrations"])
 
 def migrate():
+    # Apply database migrations
     run_subprocess(["python", str(BASE_DIR / "manage.py"), "migrate"])
 
 def setup_django():
+    # Configure Django so management commands can run
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'telegram_bot_django.settings')
     import django
     django.setup()
@@ -77,6 +83,7 @@ Command error:
 '''
 
 def main():
+    # Parse command line arguments and run selected action
     parser = argparse.ArgumentParser()
     parser.add_argument('command', nargs='+')
     command = parser.parse_args().command
