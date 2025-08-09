@@ -104,7 +104,7 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 6):
             telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg')
         )
         markup.add(
-            telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_anim')
+            telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
         )
         return text, markup
 
@@ -119,7 +119,7 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 6):
         telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg')
     )
     markup.add(
-        telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_anim')
+        telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
     )
 
     row = []
@@ -600,6 +600,10 @@ def callback(call):
                 call.message.chat.id,
                 'Send message text or type /addframesmessage to add by frames:'
             )
+            return
+        elif call.data == 'start_add_frames':
+            user_states[call.message.chat.id] = {'state': 'await_new_frame', 'frames': []}
+            bot.send_message(call.message.chat.id, 'Send frame text or /done:')
             return
         elif call.data == 'start_add_anim':
             profile = DataBase.get_or_create_profile(call.from_user)
