@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'telegram_bot_db',
+    'telegram_bot_web',
 ]
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

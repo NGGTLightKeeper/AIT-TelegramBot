@@ -5,8 +5,11 @@ import subprocess
 from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
-def runserver():
+def runbotserver():
     subprocess.call(["python", str(BASE_DIR) + "/bot.py"])
+
+def runwebserver():
+    subprocess.call(["python", str(BASE_DIR) + "/manage.py", "runserver"])
 
 def makemigrations():
     subprocess.call(["python", str(BASE_DIR) + "/manage.py", "makemigrations"])
@@ -17,6 +20,8 @@ def migrate():
 mess_help = '''
 Available commands:
     runserver
+    runbotserver
+    runwebserver
     makemigrations
     migrate
     help
@@ -33,7 +38,22 @@ def main():
     command = parser.parse_args().command
 
     if command == 'runserver':
-        thread1 = threading.Thread(target=runserver)
+        thread1 = threading.Thread(target=runbotserver)
+        thread2 = threading.Thread(target=runwebserver)
+
+        thread1.start()
+        thread2.start()
+        thread1.join()
+        thread2.join()
+
+    if command == 'runbotserver':
+        thread1 = threading.Thread(target=runbotserver)
+
+        thread1.start()
+        thread1.join()
+
+    if command == 'runwebserver':
+        thread1 = threading.Thread(target=runwebserver)
 
         thread1.start()
         thread1.join()

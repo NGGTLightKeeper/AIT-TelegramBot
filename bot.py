@@ -205,6 +205,8 @@ def run_single_frame(frame, inline_msg_id, user):
     chosen = ChosenInlineResultObj(chosen_data)
     chosen_inline_result(chosen)
 
+
+
 # Animation types
 ANIMATION_TYPES = [
     ('1', 'Message by MID'),
@@ -225,6 +227,8 @@ ANIMATION_TYPES = [
     ('107', 'Pending Message with CF (By MID)'),
     ('108', 'Pending Message with CF (By MID and Hidden after animation)'),
 ]
+
+
 
 # Escape Markdown v2 characters
 def escape_md_v2(text: str) -> str:
