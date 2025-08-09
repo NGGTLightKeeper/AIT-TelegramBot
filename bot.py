@@ -83,10 +83,6 @@ class DataBase:
     def count_user_sent(user_id):
         return PendingMessagesModel.objects.filter(user_id=str(user_id)).count()
 
-    @staticmethod
-    def delete_pending(lmid: str):
-        PendingMessagesModel.objects.filter(lmid=lmid).delete()
-
 
 def load_json_frames(text):
     try:
@@ -98,16 +94,14 @@ def load_json_frames(text):
     return None
 
 
-def build_messages_page(user_id, page: int = 1, per_page: int = 6):
+def build_messages_page(user_id, page: int = 1, per_page: int = 10):
     messages = list(DataBase.list_user_messages(user_id))
     total = len(messages)
     if total == 0:
         text = 'You have no saved messages.'
         markup = telebot.types.InlineKeyboardMarkup()
         markup.add(
-            telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg')
-        )
-        markup.add(
+            telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
             telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
         )
         return text, markup
@@ -120,9 +114,7 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 6):
 
     markup = telebot.types.InlineKeyboardMarkup()
     markup.add(
-        telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg')
-    )
-    markup.add(
+        telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
         telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
     )
 
@@ -525,12 +517,10 @@ def callback(call):
 
                 # Get message from database
                 try:
-                    pend = PendingMessagesModel.objects.filter(lmid=pmid).first()
-                    if not pend:
-                        return
-                    chosen_id = pend.chosen_id
-                    inline_message_id = pend.inline_message_id
-                    mess = pend.message
+                    mess_queryset = PendingMessagesModel.objects.filter(lmid=pmid)[0]
+                    chosen_id = mess_queryset.chosen_id
+                    inline_message_id = mess_queryset.inline_message_id
+                    mess = mess_queryset.message
 
                     # Animation
                     # Create a mock chosen object as a dictionary
@@ -558,7 +548,6 @@ def callback(call):
                     
                     chosen = ChosenInlineResult(chosen_data)
                     chosen_inline_result(chosen)
-                    DataBase.delete_pending(pmid)
 
                 except Exception:
                     return
@@ -644,8 +633,7 @@ def callback(call):
 
             btn_start_back = telebot.types.InlineKeyboardButton(text=NAME_BTN_BACK, callback_data="btn_back_to_start")
             btn_support = telebot.types.InlineKeyboardButton(text=NAME_BTN_SUPPORT, url=URL_SUPPORT)
-            markup.add(btn_support)
-            markup.add(btn_start_back)
+            markup.add(btn_start_back, btn_support)
 
             is_done = True
 
@@ -769,17 +757,21 @@ def chosen_inline_result(chosen):
             bot.edit_message_text(inline_message_id=inline_msg_id, text="Please input text or message ID")
             return
 
-        elif chosen.result_id in {'1', '2', '5', '6', '7', '8'}:
-            if not text.isdigit():
-                bot.edit_message_text(inline_message_id=inline_msg_id, text="Input correct Message ID")
-                return
-
-            AMID = text
-            msg_obj = MessagesModel.objects.filter(mid=text).first()
-            if msg_obj is None:
-                bot.edit_message_text(inline_message_id=inline_msg_id, text="Error")
-                return
-            mess = msg_obj.message
+        elif chosen.result_id == '1' or chosen.result_id == '2' or chosen.result_id == '5' or chosen.result_id == '6' or chosen.result_id == '7' or chosen.result_id == '8':
+            # Check if the first character is a digit
+            if text and text[0].isdigit():
+                # Try getting the message from the database by ID
+                AMID = text
+                try:
+                    mess_queryset = MessagesModel.objects.filter(mid=text)[0]
+                    mess = mess_queryset.message
+                # If the message is not found, return an error message
+                except Exception:
+                    mess = "Error"
+            else:
+                # If the first character is not a digit, use the text itself
+                AMID = None
+                mess = "Input correct Message ID"
 
 
             frames_json = load_json_frames(mess)
