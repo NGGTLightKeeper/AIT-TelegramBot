@@ -198,6 +198,7 @@ def run_single_frame(frame, inline_msg_id, user):
         'location': None,
         'inline_message_id': inline_msg_id,
         'query': frame['text'],
+        'from_frame': True,
     }
 
     class ChosenInlineResultObj:
@@ -206,6 +207,7 @@ def run_single_frame(frame, inline_msg_id, user):
             self.from_user = type('User', (), data['from_user'])
             self.inline_message_id = data['inline_message_id']
             self.query = data['query']
+            self.from_frame = data.get('from_frame', False)
 
     chosen = ChosenInlineResultObj(chosen_data)
     chosen_inline_result(chosen)
@@ -804,16 +806,20 @@ def chosen_inline_result(chosen):
             return
 
         elif chosen.result_id in {'1', '2', '5', '6', '7', '8'}:
-            if not text.isdigit():
+            if not text.isdigit() and not getattr(chosen, 'from_frame', False):
                 bot.edit_message_text(inline_message_id=inline_msg_id, text="Input correct Message ID")
                 return
 
-            AMID = text
-            msg_obj = MessagesModel.objects.filter(mid=text).first()
-            if msg_obj is None:
-                bot.edit_message_text(inline_message_id=inline_msg_id, text="Error")
-                return
-            mess = msg_obj.message
+            if getattr(chosen, 'from_frame', False):
+                AMID = None
+                mess = text
+            else:
+                AMID = text
+                msg_obj = MessagesModel.objects.filter(mid=text).first()
+                if msg_obj is None:
+                    bot.edit_message_text(inline_message_id=inline_msg_id, text="Error")
+                    return
+                mess = msg_obj.message
 
 
             frames_json = load_json_frames(mess)
