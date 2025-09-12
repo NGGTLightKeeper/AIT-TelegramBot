@@ -48,8 +48,8 @@ ANIMATION_TYPES = [
     ('2', 'animation_type_2'),      #                               # In AddFramesMessage       # Used in AddFramesMessage
     ('3', 'animation_type_3'),      # TEXT Inline query result      #                           # Used in InlineQueryResult
     ('4', 'animation_type_4'),      # TEXT Inline query result      #                           # Used in InlineQueryResult
-    ('5', 'animation_type_5'),      #                               #                           # Don't use
-    ('6', 'animation_type_6'),      #                               #                           # Don't use
+    ('5', 'animation_type_5'),      #                               # In AddFramesMessage       # Used in AddFramesMessage
+    ('6', 'animation_type_6'),      #                               # In AddFramesMessage       # Used in AddFramesMessage
     ('7', 'animation_type_7'),      #                               # In AddFramesMessage       # Used in AddFramesMessage
     ('8', 'animation_type_8'),      #                               # In AddFramesMessage       # Used in AddFramesMessage
 
