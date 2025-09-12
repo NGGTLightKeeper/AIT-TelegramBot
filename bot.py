@@ -353,40 +353,6 @@ def escape_md_v2(text: str) -> str:
     return re.sub(r'([\_\*\[\]\(\)\~\`\>\#\+\-\=\|\{\}\.\!])', r'\\\1', text)
 
 
-def scramble_text_animation(text, inline_msg_id, lang):
-    """Display a scrambling text animation."""
-    chars = get_scramble_chars(lang)
-    upper = chars.get("upper", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-    lower = chars.get("lower", "abcdefghijklmnopqrstuvwxyz")
-    special = chars.get("special", "0123456789!@#$%^&*()-_=+[]{}|;:'\",.<>?/`~")
-
-    length = len(text)
-    for i in range(length + 1):
-        display_chars = []
-        for j, ch in enumerate(text):
-            if j < i or ch in "\n\r":
-                display_chars.append(ch)
-            elif ch.isspace():
-                display_chars.append(ch)
-            elif ch.isupper():
-                display_chars.append(random.choice(upper))
-            elif ch.islower():
-                display_chars.append(random.choice(lower))
-            else:
-                display_chars.append(random.choice(special))
-
-        try:
-            bot.edit_message_text(
-                inline_message_id=inline_msg_id,
-                text="".join(display_chars),
-                parse_mode="Markdown",
-                disable_web_page_preview=True,
-            )
-            time.sleep(0.05)
-        except Exception:
-            time.sleep(0.5)
-
-
 # Function to split the message into an array of texts based on the specified rules
 def split_frame_message_into_array(mess):
     result = []
@@ -1239,9 +1205,58 @@ def chosen_inline_result(chosen):
             full_mess = ""
 
             for fid, frame in enumerate(message_chunks):
-                full_mess = frame
-                scramble_text_animation(frame, inline_msg_id, lang)
-                time.sleep(3)
+                chars = get_scramble_chars(lang)
+                upper = chars.get("upper", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                lower = chars.get("lower", "abcdefghijklmnopqrstuvwxyz")
+                special = chars.get("special")
+
+                # Limit the frame length to 255 characters for Telegram
+                text = frame[:255] if len(frame) > 255 else frame
+                length = len(text)
+
+                # Split the message into lines
+                lines = text.split('\n')
+                for idx, line in enumerate(lines):
+                    # Split the line into words
+                    words = line.split()
+                    for word in words:
+                        # Animate each word
+                        while word:
+                            time_randomizing_start = time.time()
+
+                            chunk_size = random.randint(1, len(word))
+                            chunk = word[:chunk_size]
+                            word = word[chunk_size:]
+                            full_mess += chunk
+
+                            # Scrambling
+                            scramble_len = length - len(full_mess)
+                            scramble_part = ''.join(random.choice(upper + lower + special + "          ") for _ in range(scramble_len))
+                            scramble_text = full_mess + scramble_part
+                            try:
+                                bot.edit_message_text(inline_message_id=inline_msg_id, text=scramble_text, parse_mode='Markdown', disable_web_page_preview=True)
+                                
+                                time_randomizing_end = time.time()
+                                elapsed = time_randomizing_end - time_randomizing_start
+                                delay = max(0.25 - elapsed, 0)
+                                time.sleep(delay)
+                            except Exception:
+                                time.sleep(0.5)
+                        full_mess += ' '
+
+                    # Add a new line after each line
+                    if idx < len(lines) - 1:
+                        full_mess = full_mess.rstrip() + '\n'
+
+                        # Scrambling
+                        scramble_len = length - len(full_mess)
+                        scramble_part = ''.join(random.choice(upper + lower + special + "          ") for _ in range(scramble_len))
+                        scramble_text = full_mess + scramble_part
+                        try:
+                            bot.edit_message_text(inline_message_id=inline_msg_id, text=scramble_text, parse_mode='Markdown', disable_web_page_preview=True)
+                            time.sleep(0.05)
+                        except Exception:
+                            pass
 
             # For hidden messages after animation
             if chosen.result_id == '6':
