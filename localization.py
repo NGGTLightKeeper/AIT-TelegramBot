@@ -6,9 +6,9 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
 _LOCALES = {}
-for lang in ("en", "ru"):
-    path = BASE_DIR / "locales" / f"{lang}.json"
-    with open(path, "r", encoding="utf-8") as f:
+for file in (BASE_DIR / "locales").glob("*.json"):
+    lang = file.stem
+    with open(file, "r", encoding="utf-8") as f:
         _LOCALES[lang] = json.load(f)
 
 def translate(lang: str, key: str) -> str:
