@@ -6,10 +6,10 @@ from ..conf.const import *
 
 PRINT_TITLE_LINE = '-------------------------------------------------'
 PRINT_PROJECT_VERSION = str('"' + PROJECT_NAME + '" ' + PROJECT_YEARS)
-PRINT_CORE_VERSION = str(CORE + '   Ver.: ' + CORE_VERSION)
-PRINT_DJANGO_VERSION = str('Django' + '            Ver.: ' + DJANGO_VERSION)
-PRINT_DevelopmentServer = 'WebServer:        http://127.0.0.1:8000'
-PRINT_Copyright = 'Copyright (c) 2025 NGGT.LightKeeper'
+PRINT_CORE_VERSION = str(CORE + '        Ver.: ' + CORE_VERSION)
+PRINT_DJANGO_VERSION = str('Django' + '                 Ver.: ' + DJANGO_VERSION)
+PRINT_DevelopmentServer = 'WebServer:             http://127.0.0.1:8000'
+PRINT_Copyright = 'Copyright © 2025 NGGT.LightKeeper'
 
 class MainConstPRINT:
     # Display formatted console information

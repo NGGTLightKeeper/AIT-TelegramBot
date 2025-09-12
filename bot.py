@@ -29,6 +29,7 @@ from telebot.types import (
 )
 from telebot import util
 import re
+from localization import translate
 
 
 
@@ -40,25 +41,25 @@ DEFAULT_FRAME_DELAY = 2
 # store user states for profile interactions
 user_states = {}
 
-# Animation types
+# Animation types with translation keys
 ANIMATION_TYPES = [
-    ('1', 'Message by MID'),
-    ('2', 'Message by MID (Hidden after animation)'),
-    ('3', 'Message by Text (For short messages)'),
-    ('4', 'Message by Text (For short messages and Hidden after animation)'),
-    ('5', 'Message with Frames (By MID)'),
-    ('6', 'Message with Frames (By MID and Hidden after animation)'),
-    ('7', 'Message with CF (By MID)'),
-    ('8', 'Message with CF (By MID and Hidden after animation)'),
+    ('1', 'animation_type_1'),
+    ('2', 'animation_type_2'),
+    ('3', 'animation_type_3'),
+    ('4', 'animation_type_4'),
+    ('5', 'animation_type_5'),
+    ('6', 'animation_type_6'),
+    ('7', 'animation_type_7'),
+    ('8', 'animation_type_8'),
 
-    ('101', 'Pending Message by MID'),
-    ('102', 'Pending Message by MID (Hidden after animation)'),
-    ('103', 'Pending Message by Text (For short messages)'),
-    ('104', 'Pending Message by Text (For short messages and Hidden after animation)'),
-    ('105', 'Pending Message with Frames (By MID)'),
-    ('106', 'Pending Message with Frames (By MID and Hidden after animation)'),
-    ('107', 'Pending Message with CF (By MID)'),
-    ('108', 'Pending Message with CF (By MID and Hidden after animation)'),
+    ('101', 'animation_type_101'),
+    ('102', 'animation_type_102'),
+    ('103', 'animation_type_103'),
+    ('104', 'animation_type_104'),
+    ('105', 'animation_type_105'),
+    ('106', 'animation_type_106'),
+    ('107', 'animation_type_107'),
+    ('108', 'animation_type_108'),
 ]
 
 
@@ -92,6 +93,7 @@ class DataBase:
             defaults={
                 "first_name": user.first_name or "",
                 "username": user.username or "",
+                "language": "en",
             },
         )
         return profile
@@ -166,7 +168,7 @@ def load_json_frames(text):
 
 
 # Build paginated messages list
-def build_messages_page(user_id, page: int = 1, per_page: int = 10):
+def build_messages_page(user_id, page: int = 1, per_page: int = 10, lang: str = "en"):
     """Create a paginated list of saved messages."""
 
     messages = list(DataBase.list_user_messages(user_id))
@@ -174,11 +176,11 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 10):
 
     # If no messages, return empty text and buttons
     if total == 0:
-        text = "You don't have any saved messages yet. Use the buttons below to add one."
+        text = translate(lang, 'no_messages')
         markup = telebot.types.InlineKeyboardMarkup()
         markup.add(
-            telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
-            telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
+            telebot.types.InlineKeyboardButton(text=translate(lang, 'add_message_btn'), callback_data='start_add_msg'),
+            telebot.types.InlineKeyboardButton(text=translate(lang, 'add_animation_btn'), callback_data='start_add_frames')
         )
         return text, markup
 
@@ -192,8 +194,8 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 10):
     # Prepare text and buttons
     markup = telebot.types.InlineKeyboardMarkup()
     markup.add(
-        telebot.types.InlineKeyboardButton(text='Add message', callback_data='start_add_msg'),
-        telebot.types.InlineKeyboardButton(text='Add animation', callback_data='start_add_frames')
+        telebot.types.InlineKeyboardButton(text=translate(lang, 'add_message_btn'), callback_data='start_add_msg'),
+        telebot.types.InlineKeyboardButton(text=translate(lang, 'add_animation_btn'), callback_data='start_add_frames')
     )
 
     # Add buttons for each message in the chunk
@@ -220,19 +222,19 @@ def build_messages_page(user_id, page: int = 1, per_page: int = 10):
     markup.row(*nav)
 
     # Return text and markup
-    text = f'Your saved messages {page}/{pages}'
+    text = translate(lang, 'saved_messages_title').format(page=page, pages=pages)
     return text, markup
 
 
 # Build single message view with frames
-def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
+def build_single_message(msg_id: int, page: int, frame_idx: int = 0, lang: str = "en"):
     """Prepare text and markup to display a single saved message."""
 
     # Fetch the message by ID
     try:
         msg = MessagesModel.objects.get(pk=msg_id)
     except MessagesModel.DoesNotExist:
-        return 'Message not found', telebot.types.InlineKeyboardMarkup()
+        return translate(lang, 'message_not_found'), telebot.types.InlineKeyboardMarkup()
 
     # Load frames from message text
     frames_json = load_json_frames(msg.message)
@@ -242,7 +244,7 @@ def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
     else:
         frames = split_frame_message_into_array(msg.message)
         frame_text = frames[frame_idx % len(frames)]
-    text = f'Message ID: {msg.mid}\n\n{frame_text}'
+    text = translate(lang, 'message_view_header').format(mid=msg.mid, text=frame_text)
 
     # Prepare inline keyboard markup
     markup = telebot.types.InlineKeyboardMarkup()
@@ -257,8 +259,8 @@ def build_single_message(msg_id: int, page: int, frame_idx: int = 0):
 
     # Add buttons for actions
     markup.row(
-        telebot.types.InlineKeyboardButton('Back', callback_data=f'msgs_page_{page}'),
-        telebot.types.InlineKeyboardButton('Delete', callback_data=f'delmsg_{msg_id}_{page}')
+        telebot.types.InlineKeyboardButton(translate(lang, 'message_view_back_btn'), callback_data=f'msgs_page_{page}'),
+        telebot.types.InlineKeyboardButton(translate(lang, 'message_view_delete_btn'), callback_data=f'delmsg_{msg_id}_{page}')
     )
 
     return text, markup
@@ -426,11 +428,13 @@ def command_start(message):
     """Send greeting text and save the message."""
 
     try:
-        text = open(str(BASE_DIR) + MESS_GREETING, 'r', encoding='utf-8').read()
+        profile = DataBase.get_or_create_profile(message.from_user)
+        lang = profile.language
+        text = translate(lang, 'greeting')
 
         markup = telebot.types.InlineKeyboardMarkup()
-        btn_help = telebot.types.InlineKeyboardButton(text=NAME_BTN_HELP, callback_data="btn_help")
-        btn_support = telebot.types.InlineKeyboardButton(text=NAME_BTN_SUPPORT, url=URL_SUPPORT)
+        btn_help = telebot.types.InlineKeyboardButton(text=translate(lang, 'button_help'), callback_data="btn_help")
+        btn_support = telebot.types.InlineKeyboardButton(text=translate(lang, 'button_support'), url=URL_SUPPORT)
         markup.add(btn_help, btn_support)
 
         bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode='Markdown', disable_web_page_preview=True)
@@ -447,10 +451,12 @@ def command_help(message):
     """Display help information."""
 
     try:
-        text = open(str(BASE_DIR) + MESS_HELP, 'r', encoding='utf-8').read()
+        profile = DataBase.get_or_create_profile(message.from_user)
+        lang = profile.language
+        text = translate(lang, 'help')
 
         markup = telebot.types.InlineKeyboardMarkup()
-        btn_support = telebot.types.InlineKeyboardButton(text=NAME_BTN_SUPPORT, url=URL_SUPPORT)
+        btn_support = telebot.types.InlineKeyboardButton(text=translate(lang, 'button_support'), url=URL_SUPPORT)
         markup.add(btn_support)
 
         bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode='Markdown', disable_web_page_preview=True)
@@ -461,22 +467,40 @@ def command_help(message):
         print(f"ERROR (command_help):\n{e}")
 
 
+# Handler language selection
+@bot.message_handler(commands=['language'])
+def command_language(message):
+    """Allow the user to change language."""
+
+    profile = DataBase.get_or_create_profile(message.from_user)
+    lang = profile.language
+    markup = telebot.types.InlineKeyboardMarkup()
+    markup.add(
+        telebot.types.InlineKeyboardButton('English', callback_data='setlang_en'),
+        telebot.types.InlineKeyboardButton('Русский', callback_data='setlang_ru'),
+    )
+    bot.send_message(message.chat.id, translate(lang, 'language_prompt'), reply_markup=markup)
+
+
 # Handler profile management
 @bot.message_handler(commands=['profile'])
 def command_profile(message):
     """Show profile statistics and menu."""
 
     profile = DataBase.get_or_create_profile(message.from_user)
+    lang = profile.language
     added = DataBase.count_user_messages(message.from_user.id)
     sent = DataBase.count_user_sent(message.from_user.id)
-    text = (
-        f"Your profile\nUsername: {message.from_user.username or '-'}\n"
-        f"First name: {message.from_user.first_name or '-'}\n"
-        f"Last name: {message.from_user.last_name or '-'}\n"
-        f"Added messages: {added}\nSent messages: {sent}"
+    text = translate(lang, 'profile_template').format(
+        username=message.from_user.username or '-',
+        first=message.from_user.first_name or '-',
+        last=message.from_user.last_name or '-',
+        language=profile.language,
+        added=added,
+        sent=sent,
     )
     markup = telebot.types.InlineKeyboardMarkup()
-    markup.add(telebot.types.InlineKeyboardButton(text='Saved messages', callback_data='msgs_page_1'))
+    markup.add(telebot.types.InlineKeyboardButton(text=translate(lang, 'saved_messages_button'), callback_data='msgs_page_1'))
     bot.send_message(message.chat.id, text, reply_markup=markup)
 
 
@@ -485,7 +509,9 @@ def command_profile(message):
 def command_messages(message):
     """List user's saved messages."""
 
-    text, markup = build_messages_page(message.from_user.id, 1)
+    profile = DataBase.get_or_create_profile(message.from_user)
+    lang = profile.language
+    text, markup = build_messages_page(message.from_user.id, 1, lang=lang)
     bot.send_message(message.chat.id, text, reply_markup=markup)
 
 
@@ -494,8 +520,10 @@ def command_messages(message):
 def command_addmessage(message):
     """Start the flow for saving a simple message."""
 
+    profile = DataBase.get_or_create_profile(message.from_user)
+    lang = profile.language
     user_states[message.chat.id] = {'state': 'await_new_message'}
-    bot.send_message(message.chat.id, 'Please send the text you want to save. To create a multi-frame message, type /addframesmessage.')
+    bot.send_message(message.chat.id, translate(lang, 'addmessage_prompt'))
 
 
 # Handler add frames message
@@ -503,8 +531,10 @@ def command_addmessage(message):
 def command_addframesmessage(message):
     """Start the flow for saving an animated message."""
 
+    profile = DataBase.get_or_create_profile(message.from_user)
+    lang = profile.language
     user_states[message.chat.id] = {'state': 'await_new_frame', 'frames': []}
-    bot.send_message(message.chat.id, 'Send the text for the next frame or type /done when you are finished.')
+    bot.send_message(message.chat.id, translate(lang, 'addframes_prompt'))
 
 
 # Handler other messages
@@ -519,11 +549,12 @@ def message(message):
 
             # Profile menu
             if st.get('state') == 'profile_menu':
-                if message.text == 'Add animation':
+                lang = st.get('profile').language
+                if message.text == translate(lang, 'add_animation_btn'):
                     st['state'] = 'await_name'
-                    bot.send_message(message.chat.id, 'Please enter a name for your animation:')
+                    bot.send_message(message.chat.id, translate(lang, 'prompt_animation_name'))
                     return
-                elif message.text == 'My animations':
+                elif message.text == translate(lang, 'my_animations_btn'):
                     st['state'] = 'idle'
                     markup = telebot.types.InlineKeyboardMarkup()
                     for anim in DataBase.list_animations(st['profile']):
@@ -536,20 +567,22 @@ def message(message):
                                 text='❌', callback_data=f"delanim_{anim.id}"
                             ),
                         )
-                    bot.send_message(message.chat.id, 'Your animations:', reply_markup=markup)
+                    bot.send_message(message.chat.id, translate(lang, 'your_animations'), reply_markup=markup)
                     return
             # Add animated message
             elif st.get('state') == 'await_name':
+                lang = st.get('profile').language
                 st['name'] = message.text
                 st['frames'] = []
                 st['state'] = 'await_frame'
-                bot.send_message(message.chat.id, 'Send the text for this frame or type /done when finished:')
+                bot.send_message(message.chat.id, translate(lang, 'new_frame_prompt'))
                 return
             # Add frames to animated message
             elif st.get('state') == 'await_frame':
+                lang = st.get('profile').language
                 if message.text == '/done':
                     DataBase.save_animated_message(st['profile'], st['name'], st['frames'])
-                    bot.send_message(message.chat.id, 'Animation saved!', reply_markup=telebot.types.ReplyKeyboardRemove())
+                    bot.send_message(message.chat.id, translate(lang, 'animation_saved'), reply_markup=telebot.types.ReplyKeyboardRemove())
                     user_states.pop(message.chat.id, None)
                     return
                 st['current_frame'] = message.text
@@ -557,49 +590,53 @@ def message(message):
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
                 for anim_id, _ in ANIMATION_TYPES[:8]:
                     markup.add(anim_id)
-                bot.send_message(message.chat.id, 'Select the animation type for this frame:', reply_markup=markup)
+                bot.send_message(message.chat.id, translate(lang, 'select_animation_type'), reply_markup=markup)
                 return
             # Add frames to pending message
             elif st.get('state') == 'await_frame_type':
+                lang = st.get('profile').language
                 if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
-                    bot.send_message(message.chat.id, "I didn't recognize that type. Please choose one from the keyboard:")
+                    bot.send_message(message.chat.id, translate(lang, 'invalid_type'))
                     return
                 st['current_type'] = message.text
                 st['state'] = 'await_frame_delay'
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
-                markup.add('Default (2s)')
+                markup.add(translate(lang, 'default_delay_btn'))
                 for i in range(1, 11):
                     markup.add(str(i))
-                bot.send_message(message.chat.id, 'Choose how many seconds to wait before the next frame (default 2s):', reply_markup=markup)
+                bot.send_message(message.chat.id, translate(lang, 'choose_delay'), reply_markup=markup)
                 return
             # Add frame delay
             elif st.get('state') == 'await_frame_delay':
+                lang = st.get('profile').language
                 delay = DEFAULT_FRAME_DELAY
                 if message.text.isdigit() and 1 <= int(message.text) <= 10:
                     delay = int(message.text)
                 st['frames'].append({'text': st['current_frame'], 'type': st['current_type'], 'delay': delay})
                 st['state'] = 'await_frame'
-                bot.send_message(message.chat.id, 'Frame saved! Send the next frame or type /done when finished:')
+                bot.send_message(message.chat.id, translate(lang, 'frame_saved'))
                 return
             # Add new message or frames message
             elif st.get('state') == 'await_new_message':
+                lang = DataBase.get_or_create_profile(message.from_user).language
                 if message.text == '/addframesmessage':
                     st['frames'] = []
                     st['state'] = 'await_new_frame'
-                    bot.send_message(message.chat.id, 'Send the text for the next frame or type /done when you are finished:')
+                    bot.send_message(message.chat.id, translate(lang, 'addframes_prompt'))
                     return
                 mid = random.randint(1000000000, 9999999999)
                 frames = [{"text": message.text, "type": "3"}]
                 DataBase.save_message(message, mid, json.dumps(frames, ensure_ascii=False))
-                bot.send_message(message.chat.id, f'Message ID: {mid}\nYour message has been saved!')
+                bot.send_message(message.chat.id, translate(lang, 'message_saved').format(mid=mid))
                 user_states.pop(message.chat.id, None)
                 return
             # Add new frames message
             elif st.get('state') == 'await_new_frame':
+                lang = DataBase.get_or_create_profile(message.from_user).language
                 if message.text == '/done':
                     mid = random.randint(1000000000, 9999999999)
                     DataBase.save_message(message.chat.id, mid, json.dumps(st["frames"], ensure_ascii=False))
-                    bot.send_message(message.chat.id, f'Message ID: {mid}\nYour message has been saved!')
+                    bot.send_message(message.chat.id, translate(lang, 'message_saved').format(mid=mid))
                     user_states.pop(message.chat.id, None)
                     return
                 st['current_frame'] = message.text
@@ -607,29 +644,31 @@ def message(message):
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
                 for anim_id, _ in ANIMATION_TYPES[:8]:
                     markup.add(anim_id)
-                bot.send_message(message.chat.id, 'Select the animation type for this frame:', reply_markup=markup)
+                bot.send_message(message.chat.id, translate(lang, 'select_animation_type'), reply_markup=markup)
                 return
             # Add new frames type
             elif st.get('state') == 'await_new_frame_type':
+                lang = DataBase.get_or_create_profile(message.from_user).language
                 if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
-                    bot.send_message(message.chat.id, "I didn't recognize that type. Please choose one from the keyboard:")
+                    bot.send_message(message.chat.id, translate(lang, 'invalid_type'))
                     return
                 st['current_type'] = message.text
                 st['state'] = 'await_new_frame_delay'
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
-                markup.add('Default (2s)')
+                markup.add(translate(lang, 'default_delay_btn'))
                 for i in range(1, 11):
                     markup.add(str(i))
-                bot.send_message(message.chat.id, 'Choose how many seconds to wait before the next frame (default 2s):', reply_markup=markup)
+                bot.send_message(message.chat.id, translate(lang, 'choose_delay'), reply_markup=markup)
                 return
             # Add new frame delay
             elif st.get('state') == 'await_new_frame_delay':
+                lang = DataBase.get_or_create_profile(message.from_user).language
                 delay = DEFAULT_FRAME_DELAY
                 if message.text.isdigit() and 1 <= int(message.text) <= 10:
                     delay = int(message.text)
                 st['frames'].append({'text': st['current_frame'], 'type': st['current_type'], 'delay': delay})
                 st['state'] = 'await_new_frame'
-                bot.send_message(message.chat.id, 'Frame saved! Send the next frame or type /done when finished:')
+                bot.send_message(message.chat.id, translate(lang, 'frame_saved'))
                 return
 
         # Ignore messages outside of interactive states
@@ -697,7 +736,9 @@ def callback(call):
         # Handle messages page navigation
         elif call.data.startswith('msgs_page_'):
             page = int(call.data.split('_')[2])
-            text, markup = build_messages_page(call.from_user.id, page)
+            profile = DataBase.get_or_create_profile(call.from_user)
+            lang = profile.language
+            text, markup = build_messages_page(call.from_user.id, page, lang)
             bot.edit_message_text(
                 chat_id=call.message.chat.id,
                 message_id=call.message.message_id,
@@ -711,7 +752,9 @@ def callback(call):
             msg_id = int(parts[1])
             page = int(parts[2])
             frame = int(parts[3])
-            text, markup = build_single_message(msg_id, page, frame)
+            profile = DataBase.get_or_create_profile(call.from_user)
+            lang = profile.language
+            text, markup = build_single_message(msg_id, page, frame, lang)
             bot.edit_message_text(
                 chat_id=call.message.chat.id,
                 message_id=call.message.message_id,
@@ -728,7 +771,9 @@ def callback(call):
                 MessagesModel.objects.get(pk=msg_id).delete()
             except Exception:
                 pass
-            text, markup = build_messages_page(call.from_user.id, page)
+            profile = DataBase.get_or_create_profile(call.from_user)
+            lang = profile.language
+            text, markup = build_messages_page(call.from_user.id, page, lang)
             bot.edit_message_text(
                 chat_id=call.message.chat.id,
                 message_id=call.message.message_id,
@@ -738,22 +783,27 @@ def callback(call):
             return
         # Handle using an animation
         elif call.data == 'start_add_msg':
+            profile = DataBase.get_or_create_profile(call.from_user)
+            lang = profile.language
             user_states[call.message.chat.id] = {'state': 'await_new_message'}
             bot.send_message(
                 call.message.chat.id,
-                'Please send the text you want to save. To create a multi-frame message, type /addframesmessage.'
+                translate(lang, 'addmessage_prompt')
             )
             return
         # Handle starting to add frames
         elif call.data == 'start_add_frames':
+            profile = DataBase.get_or_create_profile(call.from_user)
+            lang = profile.language
             user_states[call.message.chat.id] = {'state': 'await_new_frame', 'frames': []}
-            bot.send_message(call.message.chat.id, 'Send the text for the next frame or type /done when you are finished:')
+            bot.send_message(call.message.chat.id, translate(lang, 'addframes_prompt'))
             return
         # Handle using an existing animation
         elif call.data == 'start_add_anim':
             profile = DataBase.get_or_create_profile(call.from_user)
+            lang = profile.language
             user_states[call.message.chat.id] = {'state': 'await_name', 'profile': profile}
-            bot.send_message(call.message.chat.id, 'Please enter a name for your animation:')
+            bot.send_message(call.message.chat.id, translate(lang, 'prompt_animation_name'))
             return
         # Handle using an existing animation
         elif call.data.startswith('delanim_'):
@@ -761,29 +811,45 @@ def callback(call):
             try:
                 anim = AnimatedMessageModel.objects.get(pk=aid)
                 anim.delete()
-                bot.answer_callback_query(call.id, 'Deleted')
+                bot.answer_callback_query(call.id, translate(profile.language, 'deleted'))
                 bot.edit_message_reply_markup(chat_id=call.message.chat.id,
                                              message_id=call.message.message_id,
                                              reply_markup=None)
             except Exception:
                 pass
             return
+        # Handle language change
+        elif call.data.startswith('setlang_'):
+            lang = call.data.split('_')[1]
+            profile = DataBase.get_or_create_profile(call.from_user)
+            profile.language = lang
+            profile.save()
+            bot.edit_message_text(
+                chat_id=call.message.chat.id,
+                message_id=call.message.message_id,
+                text=translate(lang, 'language_updated'),
+            )
+            return
 
         # Handle using an existing animation
         elif call.data == 'btn_back_to_start':
-            text = open(str(BASE_DIR) + MESS_GREETING, 'r', encoding='utf-8').read()
+            profile = DataBase.get_or_create_profile(call.from_user)
+            lang = profile.language
+            text = translate(lang, 'greeting')
 
-            btn_help = telebot.types.InlineKeyboardButton(text=NAME_BTN_HELP, callback_data="btn_help")
-            btn_support = telebot.types.InlineKeyboardButton(text=NAME_BTN_SUPPORT, url=URL_SUPPORT)
+            btn_help = telebot.types.InlineKeyboardButton(text=translate(lang, 'button_help'), callback_data="btn_help")
+            btn_support = telebot.types.InlineKeyboardButton(text=translate(lang, 'button_support'), url=URL_SUPPORT)
             markup.add(btn_help, btn_support)
 
             is_done = True
         # Handle help button
         elif call.data == 'btn_help':
-            text = open(str(BASE_DIR) + MESS_HELP, 'r', encoding='utf-8').read()
+            profile = DataBase.get_or_create_profile(call.from_user)
+            lang = profile.language
+            text = translate(lang, 'help')
 
-            btn_start_back = telebot.types.InlineKeyboardButton(text=NAME_BTN_BACK, callback_data="btn_back_to_start")
-            btn_support = telebot.types.InlineKeyboardButton(text=NAME_BTN_SUPPORT, url=URL_SUPPORT)
+            btn_start_back = telebot.types.InlineKeyboardButton(text=translate(lang, 'button_back'), callback_data="btn_back_to_start")
+            btn_support = telebot.types.InlineKeyboardButton(text=translate(lang, 'button_support'), url=URL_SUPPORT)
             markup.add(btn_start_back, btn_support)
 
             is_done = True
@@ -801,6 +867,8 @@ def inline_query_handler(inline_query):
 
     # Check if the query is empty
     text = inline_query.query.strip()
+    profile = DataBase.get_or_create_profile(inline_query.from_user)
+    lang = profile.language
     results = []
 
     # If the query is empty, show options for animations
@@ -814,30 +882,29 @@ def inline_query_handler(inline_query):
         # Add animation types to results
         anim_map = {aid: title for aid, title in ANIMATION_TYPES}
         for anim_id in ids:
-            anim_title = anim_map.get(anim_id, anim_id)
+            anim_title = translate(lang, anim_map.get(anim_id, anim_id))
             markup = InlineKeyboardMarkup().add(
-                InlineKeyboardButton(text="Start", callback_data="startanimation")
+                InlineKeyboardButton(text=translate(lang, 'start_btn'), callback_data="startanimation")
             )
             results.append(
                 InlineQueryResultArticle(
                     id=anim_id,
                     title=f"{anim_title}",
-                    input_message_content=InputTextMessageContent("Please wait..."),
+                    input_message_content=InputTextMessageContent(translate(lang, 'please_wait')),
                     reply_markup=markup,
                 )
             )
 
         # Add custom animations from the database
-        profile = DataBase.get_or_create_profile(inline_query.from_user)
         for anim in DataBase.list_animations(profile):
             markup = InlineKeyboardMarkup().add(
-                InlineKeyboardButton(text="Start", callback_data="startanimation")
+                InlineKeyboardButton(text=translate(lang, 'start_btn'), callback_data="startanimation")
             )
             results.append(
                 InlineQueryResultArticle(
                     id=f"cust_{anim.id}",
                     title=f"{anim.name}",
-                    input_message_content=InputTextMessageContent("Please wait..."),
+                    input_message_content=InputTextMessageContent(translate(lang, 'please_wait')),
                     reply_markup=markup,
                 )
             )
@@ -846,8 +913,8 @@ def inline_query_handler(inline_query):
         results.append(
             InlineQueryResultArticle(
                 id='empty',
-                title="Enter text",
-                input_message_content=InputTextMessageContent("Type some text or a message ID to send an animation"),
+                title=translate(lang, 'inline_enter_text_title'),
+                input_message_content=InputTextMessageContent(translate(lang, 'inline_enter_text_content')),
             )
         )
 
@@ -898,8 +965,10 @@ def chosen_inline_result(chosen):
         
         # Message Button
         markup = telebot.types.InlineKeyboardMarkup()
-        inline_text = "Tap the button below to start"
-        inline_btn = telebot.types.InlineKeyboardButton(text="Start", callback_data=callback_data)
+        profile = DataBase.get_or_create_profile(chosen.from_user)
+        lang = profile.language
+        inline_text = translate(lang, 'inline_start_text')
+        inline_btn = telebot.types.InlineKeyboardButton(text=translate(lang, 'start_btn'), callback_data=callback_data)
         markup.add(inline_btn)
 
         # Edit message with button
@@ -915,13 +984,15 @@ def chosen_inline_result(chosen):
         # Check user selected result
         if chosen.result_id == 'empty':
             # If the user selected the empty result, return
-            bot.edit_message_text(inline_message_id=inline_msg_id, text="Please enter text or a message ID")
+            profile = DataBase.get_or_create_profile(chosen.from_user)
+            bot.edit_message_text(inline_message_id=inline_msg_id, text=translate(profile.language, 'inline_error_enter_text'))
             return
 
         # If the user selected a custom animation
         elif chosen.result_id in {'1', '2', '5', '6', '7', '8'}:
             if not text.isdigit() and not getattr(chosen, 'from_frame', False):
-                bot.edit_message_text(inline_message_id=inline_msg_id, text="Please provide a valid message ID")
+                profile = DataBase.get_or_create_profile(chosen.from_user)
+                bot.edit_message_text(inline_message_id=inline_msg_id, text=translate(profile.language, 'inline_error_valid_mid'))
                 return
 
             if getattr(chosen, 'from_frame', False):

@@ -11,6 +11,7 @@ class ProfileModel(models.Model):
     user_id = models.CharField(max_length=255, unique=True, verbose_name='User ID')
     first_name = models.CharField(max_length=255, blank=True)
     username = models.CharField(max_length=255, blank=True)
+    language = models.CharField(max_length=10, default='en')
     created_at = models.DateTimeField(default=datetime.datetime.now)
     data = models.JSONField(default=dict, blank=True)
 
