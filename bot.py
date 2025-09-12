@@ -785,7 +785,7 @@ def callback(call):
             page = int(call.data.split('_')[2])
             profile = DataBase.get_or_create_profile(call.from_user)
             lang = profile.language
-            text, markup = build_messages_page(call.from_user.id, page, lang)
+            text, markup = build_messages_page(call.from_user.id, page, lang=lang)
             bot.edit_message_text(
                 chat_id=call.message.chat.id,
                 message_id=call.message.message_id,
@@ -820,7 +820,7 @@ def callback(call):
                 pass
             profile = DataBase.get_or_create_profile(call.from_user)
             lang = profile.language
-            text, markup = build_messages_page(call.from_user.id, page, lang)
+            text, markup = build_messages_page(call.from_user.id, page, lang=lang)
             bot.edit_message_text(
                 chat_id=call.message.chat.id,
                 message_id=call.message.message_id,
