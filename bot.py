@@ -63,12 +63,32 @@ ANIMATION_TYPES = [
     ('108', 'animation_type_108'),  #                               #                           # Don't use
 ]
 
+# Alternative names for animation types displayed only in add frames menu
+ANIMATION_MENU = {
+    '1': 'animation_menu_1',
+    '2': 'animation_menu_2',
+    '3': 'animation_menu_3',
+    '4': 'animation_menu_4',
+    '5': 'animation_menu_5',
+    '6': 'animation_menu_6',
+    '7': 'animation_menu_7',
+    '8': 'animation_menu_8',
+}
+
 
 # Helpers to show localized animation type names while keeping numeric IDs
 def animation_options(lang):
-    """Return tuples of (id, translated title) for the first eight types."""
+    """Return tuples of (id, translated title) for the first eight types.
+    Uses menu-specific names if available."""
 
-    return [(aid, translate(lang, key)) for aid, key in ANIMATION_TYPES[:8]]
+    options = []
+    for aid, key in ANIMATION_TYPES[:8]:
+        # Temporarily hide types 3 and 4 from the selection menu
+        if aid in {"3", "4"}:
+            continue
+        menu_key = ANIMATION_MENU.get(aid, key)
+        options.append((aid, translate(lang, menu_key)))
+    return options
 
 
 # Resolve animation type by user input label
@@ -76,7 +96,11 @@ def resolve_animation_type(lang, label):
     """Return animation id for given user input label or None."""
 
     for aid, key in ANIMATION_TYPES[:8]:
-        if label == aid or label == translate(lang, key):
+        if (
+            label == aid
+            or label == translate(lang, key)
+            or label == translate(lang, ANIMATION_MENU.get(aid, key))
+        ):
             return aid
     return None
 
