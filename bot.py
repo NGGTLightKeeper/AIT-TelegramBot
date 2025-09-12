@@ -478,6 +478,13 @@ def command_language(message):
     markup.add(
         telebot.types.InlineKeyboardButton('English', callback_data='setlang_en'),
         telebot.types.InlineKeyboardButton('Русский', callback_data='setlang_ru'),
+        telebot.types.InlineKeyboardButton('Қазақша', callback_data='setlang_kk'),
+        telebot.types.InlineKeyboardButton('हिन्दी', callback_data='setlang_hi'),
+        telebot.types.InlineKeyboardButton('中文', callback_data='setlang_zh'),
+        telebot.types.InlineKeyboardButton('Español', callback_data='setlang_es'),
+        telebot.types.InlineKeyboardButton('العربية', callback_data='setlang_ar'),
+        telebot.types.InlineKeyboardButton('Français', callback_data='setlang_fr'),
+        telebot.types.InlineKeyboardButton('Português', callback_data='setlang_pt'),
     )
     bot.send_message(message.chat.id, translate(lang, 'language_prompt'), reply_markup=markup)
 
@@ -1038,7 +1045,7 @@ def chosen_inline_result(chosen):
             print("User: " + str(chosen.from_user.username) + ", " + str(chosen.from_user.first_name) + " " + str(chosen.from_user.last_name))
             print("Inline message ID: " + str(inline_msg_id))
             print("Animation Message ID: " + str(AMID))
-            print("\nMessage:\n" + str(mess))
+        #     #print("\nMessage:\n" + str(mess))
 
 
         # Check message
@@ -1049,8 +1056,8 @@ def chosen_inline_result(chosen):
 
         # Prepare chat message for animation
         full_mess = "ᅠ"
-        bot.edit_message_text(inline_message_id=inline_msg_id, text=full_mess)
-        time.sleep(1)
+        # bot.edit_message_text(inline_message_id=inline_msg_id, text=full_mess)
+        # time.sleep(1)
 
         # Message animation
         # For message without frames
