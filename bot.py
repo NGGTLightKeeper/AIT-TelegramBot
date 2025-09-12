@@ -41,35 +41,40 @@ DEFAULT_FRAME_DELAY = 2
 # store user states for profile interactions
 user_states = {}
 
+
 # Animation types with translation keys
 ANIMATION_TYPES = [
-    ('1', 'animation_type_1'),
-    ('2', 'animation_type_2'),
-    ('3', 'animation_type_3'),
-    ('4', 'animation_type_4'),
-    ('5', 'animation_type_5'),
-    ('6', 'animation_type_6'),
-    ('7', 'animation_type_7'),
-    ('8', 'animation_type_8'),
+    ('1', 'animation_type_1'),      # MID Inline query result       # In AddFramesMessage       # Used in InlineQueryResult and AddFramesMessage
+    ('2', 'animation_type_2'),      #                               # In AddFramesMessage       # Used in AddFramesMessage
+    ('3', 'animation_type_3'),      # TEXT Inline query result      #                           # Used in InlineQueryResult
+    ('4', 'animation_type_4'),      # TEXT Inline query result      #                           # Used in InlineQueryResult
+    ('5', 'animation_type_5'),      #                               #                           # Don't use
+    ('6', 'animation_type_6'),      #                               #                           # Don't use
+    ('7', 'animation_type_7'),      #                               # In AddFramesMessage       # Used in AddFramesMessage
+    ('8', 'animation_type_8'),      #                               # In AddFramesMessage       # Used in AddFramesMessage
 
-    ('101', 'animation_type_101'),
-    ('102', 'animation_type_102'),
-    ('103', 'animation_type_103'),
-    ('104', 'animation_type_104'),
-    ('105', 'animation_type_105'),
-    ('106', 'animation_type_106'),
-    ('107', 'animation_type_107'),
-    ('108', 'animation_type_108'),
+    ('101', 'animation_type_101'),  # MID Inline query result       #                           # Used in InlineQueryResult
+    ('102', 'animation_type_102'),  #                               #                           # Don't use
+    ('103', 'animation_type_103'),  # TEXT Inline query result      #                           # Used in InlineQueryResult
+    ('104', 'animation_type_104'),  # TEXT Inline query result      #                           # Used in InlineQueryResult
+    ('105', 'animation_type_105'),  #                               #                           # Don't use
+    ('106', 'animation_type_106'),  #                               #                           # Don't use
+    ('107', 'animation_type_107'),  #                               #                           # Don't use
+    ('108', 'animation_type_108'),  #                               #                           # Don't use
 ]
+
 
 # Helpers to show localized animation type names while keeping numeric IDs
 def animation_options(lang):
     """Return tuples of (id, translated title) for the first eight types."""
+
     return [(aid, translate(lang, key)) for aid, key in ANIMATION_TYPES[:8]]
 
 
+# Resolve animation type by user input label
 def resolve_animation_type(lang, label):
     """Return animation id for given user input label or None."""
+
     for aid, key in ANIMATION_TYPES[:8]:
         if label == aid or label == translate(lang, key):
             return aid
