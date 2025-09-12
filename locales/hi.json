@@ -60,5 +60,8 @@
   "inline_error_enter_text": "कृपया पाठ या संदेश ID दर्ज करें",
   "inline_error_valid_mid": "कृपया वैध संदेश ID प्रदान करें",
   "deleted": "हटा दिया गया",
-  "message_view_header": "संदेश ID: {mid}\n\n{text}"
+  "message_view_header": "संदेश ID: {mid}\n\n{text}",
+  "scramble_upper": "ABCDEFGHIJKLMNOPQRSTUVWXYZअआइईउऊएऐओऔकखगघचछजझटठडढतथदधनपफबभमयरलवशषसह",
+  "scramble_lower": "abcdefghijklmnopqrstuvwxyzअआइईउऊएऐओऔकखगघचछजझटठडढतथदधनपफबभमयरलवशषसह",
+  "scramble_special": "0123456789!@#$%^&*()-_=+[]{};:,.<>/?\\|~`"
 }

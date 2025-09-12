@@ -60,5 +60,8 @@
   "inline_error_enter_text": "يرجى إدخال نص أو معرف رسالة",
   "inline_error_valid_mid": "يرجى تقديم معرف رسالة صالح",
   "deleted": "تم الحذف",
-  "message_view_header": "معرف الرسالة: {mid}\n\n{text}"
+  "message_view_header": "معرف الرسالة: {mid}\n\n{text}",
+  "scramble_upper": "ABCDEFGHIJKLMNOPQRSTUVWXYZابتثجحخدذرزسشصضطظعغفقكلمنهوي",
+  "scramble_lower": "abcdefghijklmnopqrstuvwxyzابتثجحخدذرزسشصضطظعغفقكلمنهوي",
+  "scramble_special": "0123456789!@#$%^&*()-_=+[]{};:,.<>/?\\|~`"
 }

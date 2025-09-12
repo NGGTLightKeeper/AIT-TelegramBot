@@ -29,7 +29,7 @@ from telebot.types import (
 )
 from telebot import util
 import re
-from localization import translate
+from localization import translate, get_scramble_chars
 
 
 
@@ -351,6 +351,40 @@ def run_single_frame(frame, inline_msg_id, user):
 # Escape Markdown v2 characters
 def escape_md_v2(text: str) -> str:
     return re.sub(r'([\_\*\[\]\(\)\~\`\>\#\+\-\=\|\{\}\.\!])', r'\\\1', text)
+
+
+def scramble_text_animation(text, inline_msg_id, lang):
+    """Display a scrambling text animation."""
+    chars = get_scramble_chars(lang)
+    upper = chars.get("upper", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    lower = chars.get("lower", "abcdefghijklmnopqrstuvwxyz")
+    special = chars.get("special", "0123456789")
+
+    length = len(text)
+    for i in range(length + 1):
+        display_chars = []
+        for j, ch in enumerate(text):
+            if j < i or ch in "\n\r":
+                display_chars.append(ch)
+            elif ch.isspace():
+                display_chars.append(ch)
+            elif ch.isupper():
+                display_chars.append(random.choice(upper))
+            elif ch.islower():
+                display_chars.append(random.choice(lower))
+            else:
+                display_chars.append(random.choice(special))
+
+        try:
+            bot.edit_message_text(
+                inline_message_id=inline_msg_id,
+                text="".join(display_chars),
+                parse_mode="Markdown",
+                disable_web_page_preview=True,
+            )
+            time.sleep(0.05)
+        except Exception:
+            time.sleep(0.5)
 
 
 # Function to split the message into an array of texts based on the specified rules
@@ -1205,37 +1239,13 @@ def chosen_inline_result(chosen):
                         pass
         # For message with frames
         elif chosen.result_id == '5' or chosen.result_id == '6':
+            profile = DataBase.get_or_create_profile(chosen.from_user)
+            lang = profile.language
             full_mess = ""
-            
-            for fid, frame in enumerate(message_chunks):
-                full_mess = ""
-                lines = frame.split('\n')
-                for idx, line in enumerate(lines):
-                    # Split the line into words
-                    words = line.split()
-                    for word in words:
-                        # Animate each word
-                        while word:
-                            chunk_size = random.randint(1, len(word))
-                            chunk = word[:chunk_size]
-                            word = word[chunk_size:]
-                            full_mess += chunk
-                            try:
-                                bot.edit_message_text(inline_message_id=inline_msg_id, text=full_mess, parse_mode='Markdown', disable_web_page_preview=True)
-                                time.sleep(0.05)
-                            except Exception:
-                                time.sleep(0.5)
-                        full_mess += ' '
-                        time.sleep(0.1)
 
-                    # Add a new line after each line
-                    if idx < len(lines) - 1:
-                        full_mess = full_mess.rstrip() + '\n'
-                        try:
-                            bot.edit_message_text(inline_message_id=inline_msg_id, text=full_mess, parse_mode='Markdown', disable_web_page_preview=True)
-                            time.sleep(0.3)
-                        except Exception:
-                            pass
+            for fid, frame in enumerate(message_chunks):
+                full_mess = frame
+                scramble_text_animation(frame, inline_msg_id, lang)
                 time.sleep(3)
 
             # For hidden messages after animation
@@ -1249,7 +1259,7 @@ def chosen_inline_result(chosen):
                         inline_message_id=inline_msg_id,
                         text=spoiler,
                         parse_mode='MarkdownV2',
-                        disable_web_page_preview=True
+                        disable_web_page_preview=True,
                     )
                     time.sleep(0.3)
                 except Exception:

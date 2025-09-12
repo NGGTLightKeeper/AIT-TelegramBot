@@ -60,5 +60,8 @@
   "inline_error_enter_text": "Пожалуйста, введите текст или ID сообщения",
   "inline_error_valid_mid": "Пожалуйста, укажите корректный ID сообщения",
   "deleted": "Удалено",
-  "message_view_header": "ID сообщения: {mid}\n\n{text}"
+  "message_view_header": "ID сообщения: {mid}\n\n{text}",
+  "scramble_upper": "ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
+  "scramble_lower": "abcdefghijklmnopqrstuvwxyzабвгдеёжзийклмнопрстуфхцчшщъыьэюя",
+  "scramble_special": "0123456789!@#$%^&*()-_=+[]{};:,.<>/?\\|~`"
 }

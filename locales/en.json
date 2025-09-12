@@ -60,5 +60,8 @@
   "inline_error_enter_text": "Please enter text or a message ID",
   "inline_error_valid_mid": "Please provide a valid message ID",
   "deleted": "Deleted",
-  "message_view_header": "Message ID: {mid}\n\n{text}"
+  "message_view_header": "Message ID: {mid}\n\n{text}",
+  "scramble_upper": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  "scramble_lower": "abcdefghijklmnopqrstuvwxyz",
+  "scramble_special": "0123456789!@#$%^&*()-_=+[]{};:,.<>/?\\|~`"
 }

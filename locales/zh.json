@@ -60,5 +60,8 @@
   "inline_error_enter_text": "请输入文本或消息 ID",
   "inline_error_valid_mid": "请提供有效的消息 ID",
   "deleted": "已删除",
-  "message_view_header": "消息 ID: {mid}\n\n{text}"
+  "message_view_header": "消息 ID: {mid}\n\n{text}",
+  "scramble_upper": "ABCDEFGHIJKLMNOPQRSTUVWXYZ的一是在不了人我在有他这为之大",
+  "scramble_lower": "abcdefghijklmnopqrstuvwxyz的一是在不了人我在有他这为之大",
+  "scramble_special": "0123456789!@#$%^&*()-_=+[]{};:,.<>/?\\|~`"
 }

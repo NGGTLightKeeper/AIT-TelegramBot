@@ -60,5 +60,8 @@
   "inline_error_enter_text": "Мәтін немесе хабарлама ID енгізіңіз",
   "inline_error_valid_mid": "Дұрыс хабарлама ID енгізіңіз",
   "deleted": "Жойылды",
-  "message_view_header": "Хабарлама ID: {mid}\n\n{text}"
+  "message_view_header": "Хабарлама ID: {mid}\n\n{text}",
+  "scramble_upper": "ABCDEFGHIJKLMNOPQRSTUVWXYZАӘБВГҒДЕЁЖЗИЙКҚЛМНОҢӨПРСТУҰҮФХҺЦЧШЩЪЫІЬЭЮЯ",
+  "scramble_lower": "abcdefghijklmnopqrstuvwxyzаәбвгғдеёжзийкқлмноңөпрстуұүфхһцчшщъыіьэюя",
+  "scramble_special": "0123456789!@#$%^&*()-_=+[]{};:,.<>/?\\|~`"
 }
