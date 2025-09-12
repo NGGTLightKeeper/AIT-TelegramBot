@@ -36,7 +36,7 @@ from localization import translate, get_scramble_chars
 bot = telebot.TeleBot(BOT_TOKEN)
 
 # default delay between frames in seconds
-DEFAULT_FRAME_DELAY = 2
+DEFAULT_FRAME_DELAY = 1
 
 # store user states for profile interactions
 user_states = {}
@@ -201,7 +201,7 @@ def load_json_frames(text):
     try:
         data = json.loads(text)
         if isinstance(data, list) and all(
-            isinstance(f, dict) and 'text' in f and 'type' in f for f in data
+            isinstance(f, dict) and 'text' in f and 'type' in f and 'delay' in f for f in data
         ):
             return data
     except Exception:
@@ -309,7 +309,7 @@ def build_single_message(msg_id: int, page: int, frame_idx: int = 0, lang: str =
 
 
 # Run a single frame of an animation with optional delay
-def run_single_frame(frame, inline_msg_id, user):
+def run_single_frame(frame, inline_msg_id, user, custom_delays):
     """Show one frame of an animation with optional delay."""
 
     # Check if frame is a dictionary with required keys
@@ -326,6 +326,8 @@ def run_single_frame(frame, inline_msg_id, user):
         'inline_message_id': inline_msg_id,
         'query': frame['text'],
         'from_frame': True,
+        'custom_delays': custom_delays,
+        'custom_delay': frame['delay'] if custom_delays else DEFAULT_FRAME_DELAY,
     }
 
     # Create a mock chosen object as a dictionary
@@ -336,16 +338,13 @@ def run_single_frame(frame, inline_msg_id, user):
             self.inline_message_id = data['inline_message_id']
             self.query = data['query']
             self.from_frame = data.get('from_frame', False)
+            self.custom_delays = data.get('custom_delays', False)
+            self.custom_delay = data['custom_delay']
 
     # Convert to object-like structure for compatibility
     chosen = ChosenInlineResultObj(chosen_data)
     chosen_inline_result(chosen)
-    delay = frame.get('delay', DEFAULT_FRAME_DELAY)
-    try:
-        delay = int(delay)
-    except Exception:
-        delay = DEFAULT_FRAME_DELAY
-    time.sleep(max(delay, 0))
+
 
 
 # Escape Markdown v2 characters
@@ -972,6 +971,8 @@ def inline_query_handler(inline_query):
 @bot.chosen_inline_handler(func=lambda chosen: True)
 def chosen_inline_result(chosen):
     """Execute the selected inline animation."""
+    custom_delays = False
+    custom_delay = DEFAULT_FRAME_DELAY
 
     # Check inline message ID
     inline_msg_id = getattr(chosen, 'inline_message_id', None)
@@ -985,7 +986,7 @@ def chosen_inline_result(chosen):
             aid = int(str(chosen.result_id).split('_')[1])
             anim = AnimatedMessageModel.objects.get(pk=aid)
             for frame in anim.frames:
-                run_single_frame(frame, inline_msg_id, chosen.from_user)
+                run_single_frame(frame, inline_msg_id, chosen.from_user, custom_delays)
             return
         except Exception:
             return
@@ -1052,12 +1053,13 @@ def chosen_inline_result(chosen):
                     bot.edit_message_text(inline_message_id=inline_msg_id, text="Error")
                     return
                 mess = msg_obj.message
+                custom_delays = True
 
 
             frames_json = load_json_frames(mess)
             if frames_json is not None:
                 for frame in frames_json:
-                    run_single_frame(frame, inline_msg_id, chosen.from_user)
+                    run_single_frame(frame, inline_msg_id, chosen.from_user, custom_delays)
                 return
 
             # Check structure Message with Frames
@@ -1073,7 +1075,7 @@ def chosen_inline_result(chosen):
             frames_json = load_json_frames(text)
             if frames_json is not None:
                 for frame in frames_json:
-                    run_single_frame(frame, inline_msg_id, chosen.from_user)
+                    run_single_frame(frame, inline_msg_id, chosen.from_user, custom_delays)
                 return
             mess = text
 
@@ -1148,7 +1150,6 @@ def chosen_inline_result(chosen):
                     # Add a new line after each sentence
                     full_mess += '. '
                     bot.edit_message_text(inline_message_id=inline_msg_id, text=full_mess, parse_mode='Markdown', disable_web_page_preview=True)
-                    time.sleep(1)
 
             # For short messages, split into words and animate
             else:
@@ -1188,15 +1189,21 @@ def chosen_inline_result(chosen):
                 spoiler = f"||{escaped}||"
 
                 try:
+                    time.sleep(0.2)
                     bot.edit_message_text(
                         inline_message_id=inline_msg_id,
                         text=spoiler,
                         parse_mode='MarkdownV2',
                         disable_web_page_preview=True
                     )
-                    time.sleep(0.3)
                 except Exception:
                     pass
+
+            # Delay
+            if chosen.custom_delays:
+                time.sleep(chosen.custom_delay)
+            else:
+                time.sleep(DEFAULT_FRAME_DELAY)
             return
         # For message with frames
         elif chosen.result_id == '5' or chosen.result_id == '6':
@@ -1265,38 +1272,49 @@ def chosen_inline_result(chosen):
                 spoiler = f"||{escaped}||"
 
                 try:
+                    time.sleep(0.2)
                     bot.edit_message_text(
                         inline_message_id=inline_msg_id,
                         text=spoiler,
                         parse_mode='MarkdownV2',
                         disable_web_page_preview=True,
                     )
-                    time.sleep(0.3)
                 except Exception:
                     pass
+
+            # Delay
+            if chosen.custom_delays:
+                time.sleep(chosen.custom_delay)
+            else:
+                time.sleep(DEFAULT_FRAME_DELAY)
             return
         # For message with custom frames
         elif chosen.result_id == '7' or chosen.result_id == '8':
             for fid, frame in enumerate(message_chunks):
                 bot.edit_message_text(inline_message_id=inline_msg_id, text=frame, parse_mode='Markdown', disable_web_page_preview=True)
-                time.sleep(0.2)
 
             # For hidden messages after animation
             if chosen.result_id == '8':
-                raw = full_mess.rstrip()
+                raw = frame.rstrip()
                 escaped = escape_md_v2(raw)
                 spoiler = f"||{escaped}||"
 
                 try:
+                    time.sleep(0.2)
                     bot.edit_message_text(
                         inline_message_id=inline_msg_id,
                         text=spoiler,
                         parse_mode='MarkdownV2',
                         disable_web_page_preview=True
                     )
-                    time.sleep(0.3)
                 except Exception:
                     pass
+
+            # Delay
+            if chosen.custom_delays:
+                time.sleep(chosen.custom_delay)
+            else:
+                time.sleep(DEFAULT_FRAME_DELAY)
             return
 
 
