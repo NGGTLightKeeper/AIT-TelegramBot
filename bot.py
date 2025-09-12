@@ -62,6 +62,19 @@ ANIMATION_TYPES = [
     ('108', 'animation_type_108'),
 ]
 
+# Helpers to show localized animation type names while keeping numeric IDs
+def animation_options(lang):
+    """Return tuples of (id, translated title) for the first eight types."""
+    return [(aid, translate(lang, key)) for aid, key in ANIMATION_TYPES[:8]]
+
+
+def resolve_animation_type(lang, label):
+    """Return animation id for given user input label or None."""
+    for aid, key in ANIMATION_TYPES[:8]:
+        if label == aid or label == translate(lang, key):
+            return aid
+    return None
+
 
 
 # Working with MySQL database
@@ -591,17 +604,18 @@ def message(message):
                 st['current_frame'] = message.text
                 st['state'] = 'await_frame_type'
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
-                for anim_id, _ in ANIMATION_TYPES[:8]:
-                    markup.add(anim_id)
+                for aid, title in animation_options(lang):
+                    markup.add(title)
                 bot.send_message(message.chat.id, translate(lang, 'select_animation_type'), reply_markup=markup)
                 return
             # Add frames to pending message
             elif st.get('state') == 'await_frame_type':
                 lang = st.get('profile').language
-                if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
+                anim_id = resolve_animation_type(lang, message.text)
+                if anim_id is None:
                     bot.send_message(message.chat.id, translate(lang, 'invalid_type'))
                     return
-                st['current_type'] = message.text
+                st['current_type'] = anim_id
                 st['state'] = 'await_frame_delay'
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
                 markup.add(translate(lang, 'default_delay_btn'))
@@ -645,17 +659,18 @@ def message(message):
                 st['current_frame'] = message.text
                 st['state'] = 'await_new_frame_type'
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
-                for anim_id, _ in ANIMATION_TYPES[:8]:
-                    markup.add(anim_id)
+                for aid, title in animation_options(lang):
+                    markup.add(title)
                 bot.send_message(message.chat.id, translate(lang, 'select_animation_type'), reply_markup=markup)
                 return
             # Add new frames type
             elif st.get('state') == 'await_new_frame_type':
                 lang = DataBase.get_or_create_profile(message.from_user).language
-                if message.text not in [aid for aid, _ in ANIMATION_TYPES[:8]]:
+                anim_id = resolve_animation_type(lang, message.text)
+                if anim_id is None:
                     bot.send_message(message.chat.id, translate(lang, 'invalid_type'))
                     return
-                st['current_type'] = message.text
+                st['current_type'] = anim_id
                 st['state'] = 'await_new_frame_delay'
                 markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
                 markup.add(translate(lang, 'default_delay_btn'))
