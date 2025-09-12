@@ -439,8 +439,6 @@ def command_start(message):
 
         bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode='Markdown', disable_web_page_preview=True)
 
-        mid = random.randint(1000000000, 9999999999)
-        DataBase.save_message(message, mid)
     except Exception as e:
         print(f"ERROR (command_start):\n{e}")
 
@@ -461,8 +459,6 @@ def command_help(message):
 
         bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode='Markdown', disable_web_page_preview=True)
 
-        mid = random.randint(1000000000, 9999999999)
-        DataBase.save_message(message, mid)
     except Exception as e:
         print(f"ERROR (command_help):\n{e}")
 
