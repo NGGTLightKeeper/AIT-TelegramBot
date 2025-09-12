@@ -358,7 +358,7 @@ def scramble_text_animation(text, inline_msg_id, lang):
     chars = get_scramble_chars(lang)
     upper = chars.get("upper", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
     lower = chars.get("lower", "abcdefghijklmnopqrstuvwxyz")
-    special = chars.get("special", "0123456789")
+    special = chars.get("special", "0123456789!@#$%^&*()-_=+[]{}|;:'\",.<>?/`~")
 
     length = len(text)
     for i in range(length + 1):
@@ -1154,41 +1154,35 @@ def chosen_inline_result(chosen):
                     while text:
                         # Check if the message is too long
                         try:
-                            randlen = 1
-                            if len(text) > 50:
-                                randlen = len(text) / 2
-                            else:
-                                randlen = len(text)
-                            chunk_size = random.randint(1, randlen)
+                            # Randomize chunk size
+                            '''
+                            If message very long Telegram API return ERROR and give API ban to bot on 1-10 minutes:
+
+                            telebot.apihelper.ApiTelegramException: A request to the Telegram API was unsuccessful.
+                            Error code: 429. Description: Too Many Requests: retry after 248
+                            '''
+                            # randlen = 1
+                            # if len(text) > 50:
+                            #     randlen = len(text) // 2
+                            # else:
+                            #     randlen = len(text)
+                            
+                            # Randomize chunk size
+                            # FIXED 429 ERROR Telegram API
+                            randlen = len(text)
+                            minrandlen = max(1, int(randlen // 2))
+                            chunk_size = random.randint(minrandlen, int(randlen))
                             chunk = text[:chunk_size]
                             text = text[chunk_size:]
                             full_mess += chunk
                             bot.edit_message_text(inline_message_id=inline_msg_id, text=full_mess, parse_mode='Markdown', disable_web_page_preview=True)
-                            time.sleep(0.5)
+                            time.sleep(0.25)
                         except Exception:
                             time.sleep(1)
-                        time.sleep(1)
                     # Add a new line after each sentence
                     full_mess += '. '
                     bot.edit_message_text(inline_message_id=inline_msg_id, text=full_mess, parse_mode='Markdown', disable_web_page_preview=True)
                     time.sleep(1)
-
-                # For hidden messages after animation
-                if chosen.result_id == '2' or chosen.result_id == '4':
-                    raw = full_mess.rstrip()
-                    escaped = escape_md_v2(raw)
-                    spoiler = f"||{escaped}||"
-
-                    try:
-                        bot.edit_message_text(
-                            inline_message_id=inline_msg_id,
-                            text=spoiler,
-                            parse_mode='MarkdownV2',
-                            disable_web_page_preview=True
-                        )
-                        time.sleep(0.3)
-                    except Exception:
-                        pass
 
             # For short messages, split into words and animate
             else:
@@ -1221,22 +1215,23 @@ def chosen_inline_result(chosen):
                         except Exception:
                             pass
 
-                # For hidden messages after animation
-                if chosen.result_id == '2' or chosen.result_id == '4':
-                    raw = full_mess.rstrip()
-                    escaped = escape_md_v2(raw)
-                    spoiler = f"||{escaped}||"
+            # For hidden messages after animation
+            if chosen.result_id == '2' or chosen.result_id == '4':
+                raw = full_mess.rstrip()
+                escaped = escape_md_v2(raw)
+                spoiler = f"||{escaped}||"
 
-                    try:
-                        bot.edit_message_text(
-                            inline_message_id=inline_msg_id,
-                            text=spoiler,
-                            parse_mode='MarkdownV2',
-                            disable_web_page_preview=True
-                        )
-                        time.sleep(0.3)
-                    except Exception:
-                        pass
+                try:
+                    bot.edit_message_text(
+                        inline_message_id=inline_msg_id,
+                        text=spoiler,
+                        parse_mode='MarkdownV2',
+                        disable_web_page_preview=True
+                    )
+                    time.sleep(0.3)
+                except Exception:
+                    pass
+            return
         # For message with frames
         elif chosen.result_id == '5' or chosen.result_id == '6':
             profile = DataBase.get_or_create_profile(chosen.from_user)
@@ -1264,6 +1259,7 @@ def chosen_inline_result(chosen):
                     time.sleep(0.3)
                 except Exception:
                     pass
+            return
         # For message with custom frames
         elif chosen.result_id == '7' or chosen.result_id == '8':
             for fid, frame in enumerate(message_chunks):
@@ -1286,6 +1282,7 @@ def chosen_inline_result(chosen):
                     time.sleep(0.3)
                 except Exception:
                     pass
+            return
 
 
 
