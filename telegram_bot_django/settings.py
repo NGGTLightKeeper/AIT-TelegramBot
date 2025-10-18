@@ -5,7 +5,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 from settings.settings import *
 
-SECRET_KEY = 'django-insecure-@k(+jap64ikfl%um_li#=6d(pv&#e9j1!w&798ald!!q9-hbtl'
+SECRET_KEY = 'django-insecure-4iw5qh8r78kb_s&=qp1l3^(&v*m@utq_(szotsh=n0e&e0()*v'
 # Default secret key for development
 
 DEBUG = True
