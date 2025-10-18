@@ -8,8 +8,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Basic project information
 PROJECT_NAME = 'AIT-TelegramBot'
 CORE = 'TelegramBotCore'
-CORE_VERSION = str('2.1.1')
-DJANGO_VERSION = str('5.2')
+CORE_VERSION = str('2.2')
+DJANGO_VERSION = str('5.2.6')
 
 
 
@@ -34,4 +34,4 @@ MESS_HELP = "/messages/help.txt"
 MESS_GREETING = "/messages/greeting.txt"
 
 # Link to the support chat
-URL_SUPPORT = "https://example.com/"
+URL_SUPPORT = ""
