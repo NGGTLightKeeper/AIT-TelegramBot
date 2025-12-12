@@ -1,6 +1,6 @@
 {
   "greeting": "欢迎使用 AIT Bot！\n\n这个机器人会保存你的消息并以文字动画的形式播放。你可以创建简单的消息或直接在 Telegram 中逐帧构建动画。\n\n随时使用 /help 查看所有可用命令。",
-  "help": "AIT Bot 帮助\n\n这个机器人可以保存文本并将其变成动画消息，通过内联模式在任何聊天中发送。\n\n可用命令:\n/start - 显示欢迎信息\n/help - 显示此帮助\n/profile - 查看你的资料\n/messages - 管理已保存的消息\n/addmessage - 保存单条消息\n/addframesmessage - 逐帧创建动画\n\n若要发送动画，在任何聊天中输入 @NGGT_AIT_bot 后跟消息 ID 或要动画化的文本。\n\n如需更多帮助，请访问我们的支持聊天。",
+  "help": "AIT Bot 帮助\n\n这个机器人可以保存文本并将其变成动画消息，通过内联模式在任何聊天中发送。\n\n可用命令:\n/start - 显示欢迎信息\n/help - 显示此帮助\n/profile - 查看你的资料\n/messages - 管理已保存的消息\n/addmessage - 保存单条消息\n/addframesmessage - 逐帧创建动画\n\n若要发送动画，在任何聊天中输入 @NGGT\\_AIT\\_bot 后跟消息 ID 或要动画化的文本。\n\n如需更多帮助，请访问我们的支持聊天。",
   "button_back": "返回",
   "button_help": "帮助",
   "button_support": "支持",

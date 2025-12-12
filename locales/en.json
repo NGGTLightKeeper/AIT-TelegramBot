@@ -1,6 +1,6 @@
 {
   "greeting": "Welcome to AIT Bot!\n\nThis bot stores your messages and plays them back with text animations. You can create simple messages or build frame-by-frame animations right in Telegram.\n\nUse /help at any time to see all available commands.",
-  "help": "AIT Bot Help\n\nThis bot lets you save texts and turn them into animated messages that can be sent in any chat using inline mode.\n\nAvailable commands:\n/start - show the greeting message\n/help - display this help\n/profile - view your profile statistics\n/messages - manage saved messages\n/addmessage - save a single message\n/addframesmessage - create an animation frame by frame\n\nTo send an animation, type @NGGT_AIT_bot in any chat followed by a message ID or the text you want to animate.\n\nIf you need more assistance, visit our support chat.",
+  "help": "AIT Bot Help\n\nThis bot lets you save texts and turn them into animated messages that can be sent in any chat using inline mode.\n\nAvailable commands:\n/start - show the greeting message\n/help - display this help\n/profile - view your profile statistics\n/messages - manage saved messages\n/addmessage - save a single message\n/addframesmessage - create an animation frame by frame\n\nTo send an animation, type @NGGT\\_AIT\\_bot in any chat followed by a message ID or the text you want to animate.\n\nIf you need more assistance, visit our support chat.",
   "button_back": "Back",
   "button_help": "Help",
   "button_support": "Support",
