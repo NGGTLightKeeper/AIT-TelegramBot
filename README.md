@@ -13,18 +13,9 @@ This repository contains the **AIT-TelegramBot** project, the bot is designed to
 
 ## Requirements
 *  Python 3.13
+*  Python libraries from Core:
+   -   You can install the bot's dependency libraries in the "CORE" directory automatically via install_core.bat/.sh file or do it manually via requirements_core.txt
 *  MySQL
-*  TelegramBotCore / Python libraries:
-   -   [TelegramBotCore 2.2 (Standard)](https://github.com/NGGTLightKeeper/TelegramBotCore/releases/tag/TelegramBotCore_ver.2.2)
-   -   `pyTelegramBotAPI`
-   -   `Django`
-   -   `mysqlclient`
-   -   `Pillow`
-
-You can install the required Python packages using pip:
-```bash
-pip install pyTelegramBotAPI Django mysqlclient Pillow
-```
 
 ## Installation and Usage
 ### Bot Setup

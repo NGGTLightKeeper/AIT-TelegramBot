@@ -9,7 +9,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_NAME = 'AIT-TelegramBot'
 CORE = 'TelegramBotCore'
 CORE_VERSION = str('2.2')
-DJANGO_VERSION = str('5.2.6')
+DJANGO_VERSION = str('5.2.8')
 
 
 
@@ -28,10 +28,5 @@ NAME_BTN_BACK = "🔙 Back"
 NAME_BTN_HELP = "⚙️ Help"
 NAME_BTN_SUPPORT = "🛠 Support"
 
-
-# Paths to help and greeting messages
-MESS_HELP = "/messages/help.txt"
-MESS_GREETING = "/messages/greeting.txt"
-
 # Link to the support chat
-URL_SUPPORT = ""
+URL_SUPPORT = "https://example.com/"
